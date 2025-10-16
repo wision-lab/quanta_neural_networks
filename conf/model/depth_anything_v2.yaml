@@ -1,0 +1,14 @@
+name: depth_anything_v2
+parallel_mode: true # use if available
+freeze_depth_head: false
+kwargs:
+  encoder: vits
+  state_dim: 12
+  features: 64
+  subsampling: 256
+  image_size: 448
+ckpt:
+  folder: ${data.dataset_location}/${model.name}/iccv/
+  epoch_interval: 1
+  resume: true
+  finetune_from: ${data.dataset_location}/depth_anything_v2_min_pool/ckpt/epoch_196.pth
