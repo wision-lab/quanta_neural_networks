@@ -8,7 +8,6 @@ kwargs:
   memory_size: 20
   bocpd_gamma: 8e-4
 ckpt:
-  folder:  ${data.dataset_location}/${model.name}/iccv/
+  folder:  ${hydra:runtime.cwd}/data/ckpt/${model.name}/
   epoch_interval: 1
   resume: true
-  finetune_from: ${data.dataset_location}/efficient_ssd_min_pool/ckpt/epoch_10.pth

@@ -13,7 +13,6 @@ kwargs:
   delta_hidden_dim: 256
   num_pips_iter: 6
 ckpt:
-  folder:  ${data.dataset_location}/${model.name}/iccv/
+  folder:  ${hydra:runtime.cwd}/data/ckpt/${model.name}/
   epoch_interval: 1
   resume: true
-  finetune_from: ${data.root}/pips_min_pool/ckpt/epoch_14.pth

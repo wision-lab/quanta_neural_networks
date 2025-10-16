@@ -473,9 +473,6 @@ class DinoVisionTransformerSSD(DinoVisionTransformer):
             self.clear_hidden_state()
         t_index_ll = np.arange(1 + self.t_prev, t + 1 + self.t_prev)
 
-        eventful_inference = copy(self.event_mode)
-        irregular_inference = copy(self.irregular_mode)
-
         # If n is an int, take the n last blocks. If it's a list, take them
         blocks_to_take = (
             range(len(self.blocks) - n, len(self.blocks)) if isinstance(n, int) else n

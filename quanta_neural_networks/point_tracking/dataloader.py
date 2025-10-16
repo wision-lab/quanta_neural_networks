@@ -9,7 +9,7 @@ from jaxtyping import Float
 from loguru import logger
 from natsort import natsorted
 from torch import Tensor
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset
 
 from quanta_neural_networks.reconstruction.dataloader import get_intensity_cube
 
@@ -35,7 +35,7 @@ torch.Size([1, 128, 3, 256, 256]) torch.Size([1, 3138, 128, 2]) torch.Size([1, 3
 class TrackingDataset(Dataset):
     def __init__(
         self,
-        root: str | Path,
+        dataset_location: str | Path,
         split: str = "train",
         use_half_gt: bool = True,
         intensity_fps: int = 16_000,
@@ -49,7 +49,7 @@ class TrackingDataset(Dataset):
     ):
         """
 
-        :param root:
+        :param dataset_location:
         :param split:
         :param use_half_gt:
         :param intensity_fps:
@@ -62,7 +62,7 @@ class TrackingDataset(Dataset):
             points with highest movement.
             else: choose only points with highest-max_points movement (top-k)
         """
-        self.root_dir = Path(root)
+        self.dataset_location = Path(dataset_location)
         self.use_half_gt = use_half_gt
 
         self.photon_cube_oversampling = ceil(photon_cube_fps / intensity_fps)
@@ -80,7 +80,7 @@ class TrackingDataset(Dataset):
         assert split in ["train", "val"]
 
         self.intensity_cube_ll = natsorted(
-            list((Path(root) / split).rglob("sequence_16kHz.mp4"))
+            list((Path(dataset_location) / split).rglob("sequence_16kHz.mp4"))
         )
         self.npz_path_ll = [
             path.parent / "points.npz" for path in self.intensity_cube_ll
@@ -217,20 +217,3 @@ class TrackingDataset(Dataset):
             unoccluded = unoccluded[:, points_slice]
 
         return sequence_name, intensity_ll, trajectory, unoccluded
-
-
-if __name__ == "__main__":
-    # Define the root directory where sample folders are stored
-    root_dir = "/nobackup2/vsundar4/tracking_dataset"
-
-    # Create the dataset
-    dataset = TrackingDataset(root_dir)
-
-    # Create a DataLoader
-    dataloader = DataLoader(dataset, batch_size=1, shuffle=True)
-
-    # Iterate over the DataLoader
-
-    for batch in dataloader:
-        sequence_name, intensity_ll, trajectory, occluded = batch
-        breakpoint()

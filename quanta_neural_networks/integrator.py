@@ -27,7 +27,7 @@ class PerPixelBayesian(nn.Module):
     def __init__(
         self,
         bocpd_gamma: float = 5e-4,
-        memory_size: int = 20,
+        memory_size: int = 8,
         subsampling: int = 1,
         hot_pixel_mask: Bool[np.ndarray, "h w"] = None,
         normalize: bool = False,
@@ -236,7 +236,7 @@ class PerPixelBayesian(nn.Module):
                 min_filter_size=min_filter_size,
             )
 
-            self.set_cube(photon_cube.contiguous())
+            self.set_cube(photon_cube)
             self._get_reconstruction_torch(photon_cube, self.t_absolute)
             recons_ll = self.recons_tensor
 

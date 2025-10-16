@@ -8,7 +8,6 @@ kwargs:
   subsampling: 256
   image_size: 448
 ckpt:
-  folder: ${data.dataset_location}/${model.name}/iccv/
+  folder: ${hydra:runtime.cwd}/data/ckpt/depth_anything_v2
   epoch_interval: 1
   resume: true
-  finetune_from: ${data.dataset_location}/depth_anything_v2_min_pool/ckpt/epoch_196.pth

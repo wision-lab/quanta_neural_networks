@@ -1,42 +1,14 @@
 defaults:
   - hydra
+  - data: tracking
   - model: pips
   - override hydra/job_logging: none
   - _self_
 
 exp_name: training_run/${model.name}
-num_epoch: 40
+num_epoch: 10
 gradient_accumulation_steps: 4
 git_sha: ???
-
-data:
-  train:
-    root: ${data.root}
-    split: train
-    use_half_gt: ${data.use_half_gt}
-    max_points: ${data.max_points}
-    intensity_fps: ${data.intensity_fps}
-    photon_cube_fps: ${data.photon_cube_fps}
-    trajectory_fps: ${data.trajectory_fps}
-    max_time_step: ${data.max_time_step}
-  val:
-    root: ${data.root}
-    split: val
-    use_half_gt: ${data.use_half_gt}
-    max_points: ${data.max_points}
-    intensity_fps: ${data.intensity_fps}
-    photon_cube_fps: ${data.photon_cube_fps}
-    trajectory_fps: ${data.trajectory_fps}
-    max_time_step: ${data.max_time_step}
-  root: /nobackup2/vsundar4/tracking_dataset
-  num_workers: 4
-  batch_size: 1
-  max_points: 64
-  intensity_fps: 16_000
-  photon_cube_fps: 64_000
-  trajectory_fps: 1_000
-  max_time_step: 7680
-  use_half_gt: true
 
 loss:
   sequence_loss:
@@ -44,7 +16,7 @@ loss:
     bce_weight: 0.5
 
 logging:
-  tensorboard_dir: ${data.root}/${model.name}/tensorboard
+  tensorboard_dir: ${data.dataset_location}/${model.name}/tensorboard
   scalar_interval: 5
   image_interval: 20
   num_images: 8
