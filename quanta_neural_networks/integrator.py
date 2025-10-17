@@ -12,16 +12,7 @@ from quanta_neural_networks.ops.image import nearest_neighbor_inpaint
 class PerPixelBayesian(nn.Module):
     """
     Per-pixel adaptive-exposure smoothing using Bayesian runlength estimation.
-
-    This is a pure PyTorch implementation, optimized with torch.compile.
-
-    :param bocpd_gamma: BOCPD temperature (hazard rate).
-    :param memory_size: Number of forecasters (runlength hypotheses) to maintain per pixel.
-    :param subsampling: Subsampling factor for the output reconstruction.
-    :param hot_pixel_mask: A boolean numpy array indicating hot pixels to be inpainted.
-    :param normalize: If True, normalizes the output by a clamped quantile value.
-    :param quantile: The quantile to use for normalization if `normalize` is True.
-    :param min_filter_size: The kernel size for the 2D minimum filter applied to the run length. Must be odd.
+    Pure PyTorch implementation, optimized with torch.compile.
     """
 
     def __init__(
@@ -34,6 +25,17 @@ class PerPixelBayesian(nn.Module):
         quantile: float = 1.0,
         min_filter_size: int = 7,
     ):
+        """
+        Initialize a PerPixelBayesian smoothing module.
+
+        :param bocpd_gamma: BOCPD hazard rate
+        :param memory_size: Number of runlength forecasters per pixel
+        :param subsampling: Output subsampling factor
+        :param hot_pixel_mask: Mask for hot pixels
+        :param normalize: If True, normalize output
+        :param quantile: Normalization quantile
+        :param min_filter_size: Size for min filter of runlength
+        """
         super().__init__()
         assert min_filter_size % 2 == 1, "Min. filter size must be odd"
 

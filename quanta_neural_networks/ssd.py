@@ -1,3 +1,7 @@
+"""
+Semi-Separable Dynamics (SSD) model and helpers.
+Implements fast semi-separable state-space models for temporal sequence modeling.
+"""
 from math import ceil
 
 import numpy as np
@@ -11,7 +15,12 @@ from quanta_neural_networks.ops.array_ops import loguniform
 
 
 def segsum(x):
-    """More stable segment sum calculation."""
+    """
+    Compute cumulative sum over the last dimension with stability.
+
+    :param x: Input tensor
+    :return: Cumulative segment sum tensor
+    """
     T = x.size(-1)
     x = repeat(x, "... d -> ... d e", e=T)
     mask = torch.tril(torch.ones(T, T, device=x.device, dtype=bool), diagonal=-1)
@@ -33,14 +42,14 @@ def ssd_minimal_discrete(
     Float[Tensor, "batch num_heads state_dim"],
 ]:
     """
-    Arguments:
-        u_ll: (batch, length, num_heads, head_dim)
-        log_scalarA_bar: (batch, length, num_heads)
-        vecB_bar: (batch, length, num_heads, state_dim)
-        vecC: (batch, length, num_heads, state_dim)
-        chunk_size: for matrix mul that is carried out naively
-    Return:
-        Y: (batch, length, num_heads, head_dim)
+    Compute the minimal SSD blockwise discrete-time update.
+
+    :param u_ll: Input sequence tensor (batch, length, num_heads, head_dim)
+    :param log_scalarA_bar: Discretized log decay tensor
+    :param vecB_bar: Discretized B tensor
+    :param vecC: C tensor
+    :param chunk_size: Block size for computation
+    :return: (Y, final_state) --- tuple of output sequence and final state
     """
     assert u_ll.dtype == log_scalarA_bar.dtype == vecB_bar.dtype == vecC.dtype
 
@@ -96,6 +105,21 @@ def ssd_minimal_discrete(
 
 
 class SSD(nn.Module):
+    """
+    PyTorch implementation of Semi-separable Dynamics model (SSD).
+    Supports online, sequential, and parallel scan operation for temporal data.
+
+    :param in_dim: Input embedding dimension
+    :param state_dim: Latent state dimension
+    :param head_dim: Per-head dimensionality
+    :param subsampling: Subsample temporal axis
+    :param chunk_size: Processing chunk/block size
+    :param identity_init: Use identity init for better convergence
+    :param parallel_mode: Evaluate using parallel scan/recursion
+    :param a_init_range: (min, max) for initial A
+    :param delta_min: Minimum delta
+    :param delta_max: Maximum delta
+    """
     def __init__(
         self,
         in_dim: int,
@@ -154,6 +178,7 @@ class SSD(nn.Module):
         self.t_prev = 0.0
 
     def clear_hidden_state(self):
+        """Reset state for online/streaming operation."""
         self.hidden_state = 0.0
         self.t_prev = 0.0
 
@@ -163,6 +188,14 @@ class SSD(nn.Module):
         vecB: Float[Tensor, "... state_dim"],
         delta: Float[Tensor, "..."],
     ) -> tuple[Float[Tensor, "..."], Float[Tensor, "... state_dim"]]:
+        """
+        Discretize continuous model via zero-order hold (ZOH).
+
+        :param scalarA: Continuous decay rates (negative values)
+        :param vecB: Input-to-state vector
+        :param delta: Time increment or step vector
+        :return: (discrete_scalarA, discrete_vecB)
+        """
         log_scalarA_bar = scalarA * delta
         vecB_bar = ((log_scalarA_bar.exp() - 1) / scalarA).unsqueeze(-1) * vecB
         return log_scalarA_bar, vecB_bar
@@ -175,6 +208,12 @@ class SSD(nn.Module):
         Float[Tensor, "... batch num_heads state_dim"],
         Float[Tensor, "... batch num_heads state_dim"],
     ]:
+        """
+        Projection from input to model parameters.
+
+        :param in_vector: Input tensor with embedding dim last
+        :return: Tuple of (scalarA, dt, vecB, vecC)
+        """
         scalarA = -F.relu(self.abs_scalarA)
 
         dt = F.relu(self.input_to_dt_proj(in_vector))
@@ -199,6 +238,12 @@ class SSD(nn.Module):
     def spatial_to_embedding(
         tensor: Float[Tensor, "... in_channels height width"]
     ) -> tuple[Float[Tensor, "... batch in_channels"], tuple[int, int]]:
+        """
+        Flatten spatial tensor to sequence embedding for model.
+
+        :param tensor: Spatial tensor [batch ... in_channels, height, width]
+        :return: Tuple (flattened tensor, (height, width))
+        """
         height, width = tensor.shape[-2:]
         tensor = rearrange(
             tensor, "... in_channels height width -> ... (height width) in_channels"
@@ -209,6 +254,14 @@ class SSD(nn.Module):
     def embedding_to_spatial(
         tensor: Float[Tensor, "... batch in_channels"], height: int, width: int
     ) -> Float[Tensor, "... in_channels height width"]:
+        """
+        Recover spatial tensor from embedding representation.
+
+        :param tensor: Flattened embedding tensor
+        :param height: Height
+        :param width: Width
+        :return: Restored spatial tensor
+        """
         tensor = rearrange(
             tensor,
             "... (height width) in_channels -> ... in_channels height width",
@@ -222,6 +275,13 @@ class SSD(nn.Module):
         in_vector: Float[Tensor, "batch in_dim"],
         time_instant: float,
     ) -> Float[Tensor, "batch in_dim"]:
+        """
+        Online state-space model step for a single time instant.
+
+        :param in_vector: Input vector/time step tensor
+        :param time_instant: Corresponding time or index
+        :return: Model output at this timestep
+        """
         is_spatial_input = False
         if in_vector.ndim == 3:
             is_spatial_input = True
@@ -277,6 +337,16 @@ class SSD(nn.Module):
         vecC_ll: Float[Tensor, "seq_len batch num_heads state_dim 1"],
         t_index_ll: list[int, ...],
     ) -> tuple[Float[Tensor, "seq_len batch in_dim"], list[int]]:
+        """
+        Step-by-step forward pass through a sequence (sequential scan).
+
+        :param in_vector_ll: Sequence of input vectors
+        :param log_scalarA_bar_ll: Sequence of scalarA decay terms
+        :param vecB_bar_ll: Sequence of B vectors
+        :param vecC_ll: Sequence of C (readout) vectors
+        :param t_index_ll: List of time indices
+        :return: (outputs, used_indices)
+        """
         hidden_state = 0.0
 
         out_ll = []
@@ -306,6 +376,16 @@ class SSD(nn.Module):
         vecC_ll: Float[Tensor, "seq_len batch num_heads state_dim 1"],
         t_index_ll: list[int, ...],
     ) -> tuple[Float[Tensor, "seq_len batch in_dim"], list[int]]:
+        """
+        Parallel (blockwise scan) forward pass for sequence tensor.
+
+        :param in_vector_ll: Sequence input
+        :param log_scalarA_bar_ll: ScalarA decay sequence
+        :param vecB_bar_ll: B sequence
+        :param vecC_ll: C sequence
+        :param t_index_ll: Indices
+        :return: (outputs, used_indices)
+        """
         in_vector_ll = rearrange(
             in_vector_ll,
             "seq_len batch num_heads 1 head_dim -> batch seq_len num_heads head_dim",
@@ -343,6 +423,14 @@ class SSD(nn.Module):
         in_vector_ll: Float[Tensor, "seq_len batch in_dim"],
         t_index_ll: list[int, ...],
     ) -> tuple[Float[Tensor, "seq_len batch out_dim"], list[int, ...]]:
+        """
+        General forward interface: chooses sequential or parallel API based on parallel_mode.
+        Supports spatial-sequence batch input.
+
+        :param in_vector_ll: [seq_len, batch, in_dim] or 4D spatial-sequence
+        :param t_index_ll: List of time/sequence indices
+        :return: (outputs, used_indices)
+        """
         is_spatial_input = False
         if in_vector_ll.ndim == 4:
             is_spatial_input = True

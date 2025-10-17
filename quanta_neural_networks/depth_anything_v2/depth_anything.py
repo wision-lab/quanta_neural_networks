@@ -1,8 +1,16 @@
+"""
+This module implements the DepthAnything-v2 models using Meta's DINO backbone (Apache-2.0)
+    and design concepts from the DepthAnything-v2 project (https://github.com/isl-org/Depth-Anything).
+
+.. note::
+    The DINO backbone (DinoVisionTransformer) is licensed under Apache-2.0 from Meta.
+    Additional modifications: Copyright 2025 Varun.
+"""
 import cv2
 import numpy as np
 import torch
 from einops import rearrange
-from jaxtyping import Bool
+from jaxtyping import Float, Bool
 from torch import Tensor, nn
 from torch.nn import functional as F
 from torchvision.transforms import Compose
@@ -22,6 +30,19 @@ from quanta_neural_networks.utils.train_utils import freeze_module
 
 
 class DepthAnythingV2(nn.Module):
+    """
+    DepthAnything-v2 model with DINO transformer backbone.
+
+    :param encoder: Which backbone variant to use ('vits', 'vitb', 'vitl')
+    :param features: Feature output dimension for DPTHead
+    :param out_channels: Output channels tuple (DPTHead configuration)
+    :param use_bn: Use batch normalization
+    :param image_size: Expected input image spatial size
+
+    .. note::
+        Uses DinoVisionTransformer (Meta, Apache-2.0) as backbone, designed as
+        in the DepthAnything-v2 project (https://github.com/isl-org/Depth-Anything).
+    """
     def __init__(
         self,
         encoder: str = "vits",
@@ -59,7 +80,18 @@ class DepthAnythingV2(nn.Module):
         )
         self.image_size = image_size
 
-    def forward(self, x, get_feature_representation: bool = False):
+    def forward(
+        self,
+        x: Float[Tensor, "batch channels height width"],
+        get_feature_representation: bool = False
+    ) -> Float[Tensor, "batch height width"]:
+        """
+        Forward pass for depth prediction from a single image input.
+
+        :param x: Input image tensor, Float[Tensor, "batch channels height width"]
+        :param get_feature_representation: Whether to also return features
+        :return: Depth map, Float[Tensor, "batch height width"]
+        """
         h, w = x.shape[-2:]
         x = self.resize.forward_tensor(x)
 
@@ -87,7 +119,7 @@ class DepthAnythingV2(nn.Module):
         return depth
 
     @torch.no_grad()
-    def infer_image(self, raw_image):
+    def infer_image(self, raw_image: np.ndarray) -> np.ndarray:
         image, (h, w) = self.image2tensor(raw_image)
 
         depth = self.forward(image)
@@ -98,7 +130,7 @@ class DepthAnythingV2(nn.Module):
 
         return depth.cpu().numpy()
 
-    def image2tensor(self, raw_image):
+    def image2tensor(self, raw_image: np.ndarray) -> tuple[Float[Tensor, "batch channels height width"], tuple[int, int]]:
         transform = Compose(
             [
                 self.resize,
@@ -127,6 +159,21 @@ class DepthAnythingV2(nn.Module):
 
 
 class DepthAnythingV2SSM(DepthAnythingV2):
+    """
+    DepthAnything variant with sequential state-space modeling (SSM) in backbone.
+
+    :param encoder: Which backbone variant to use ('vits', 'vitb', 'vitl')
+    :param state_dim: State-space dimension for SSM block
+    :param features: Feature output dimension
+    :param subsampling: Frame/time subsampling factor
+    :param out_channels: Output channels for DPTHead
+    :param use_bn: Use batch normalization
+    :param image_size: Input size
+    :param integrator_kwargs: Additional integrator arguments
+
+    .. note::
+        This structure combines DINO-SSD (Meta, Apache-2.0) and DepthAnything-v2 SSM.
+    """
     def __init__(
         self,
         encoder: str = "vits",
@@ -165,7 +212,14 @@ class DepthAnythingV2SSM(DepthAnythingV2):
         use_tqdm: bool = False,
         clear_states: bool = True,
         **integrator_kwargs,
-    ):
+    ) -> tuple[Float[Tensor, "height width seq_len"], list[int]]:
+        """
+        Predicts depth sequence from a photon_cube input (video, time).
+
+        :param photon_cube: Input tensor, Bool[Tensor, "height width time"]
+        :param bocpd_gamma: Optional argument for integrator
+        :return: Tuple (depth_tensor, time_indices)
+        """
         h, w, t = photon_cube.shape
 
         features_ll, t_index_ll = self.pretrained.get_intermediate_layers(

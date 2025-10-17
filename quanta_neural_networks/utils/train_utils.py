@@ -1,3 +1,6 @@
+"""
+Training utilities for checkpoints, freezing modules, batchnorm fusion, and simulation routines.
+"""
 from pathlib import Path
 from typing import Dict
 
@@ -11,10 +14,22 @@ from torch import nn as nn, Tensor
 
 
 def as_tuple(x, size):
+    """
+    Convert input to tuple of desired size.
+    :param x: List, tuple, ListConfig, or scalar to expand.
+    :param size: Repeat factor for scalar/other.
+    :return: Tuple of length size.
+    """
     return tuple(x) if (type(x) in [list, tuple, ListConfig]) else (x,) * size
 
 
 def as_tuples(*args, size):
+    """
+    Expand one or more inputs as tuples of size 'size'.
+    :param args: Arguments to expand
+    :param size: Length of output tuples
+    :return: Tuple of tuples
+    """
     return tuple(as_tuple(arg, size=size) for arg in args)
 
 
@@ -24,6 +39,15 @@ def resume_or_finetune(
     ckpt_cfg: Dict,
     scheduler: torch.optim.lr_scheduler = None,
 ):
+    """
+    Resume or finetune a model from the latest checkpoint if available, else init.
+
+    :param model: Model to restore state on
+    :param optimizer: Optimizer to restore
+    :param ckpt_cfg: Folder/path/flags for checkpoint search
+    :param scheduler: LR scheduler (optional)
+    :return: (epoch_start, global_step)
+    """
     global_step = 0
     epoch_start = 0
 
@@ -72,6 +96,15 @@ def load_checkpoint(
     strict: bool = True,
     weights_only: bool = False,
 ):
+    """
+    Load state dict from checkpoint file, with optional strictness and weights-only mode.
+    :param model: PyTorch model
+    :param ckpt_folder: Folder to look for .pth files
+    :param ckpt_file: Specific file to load
+    :param ckpt_key: Dict key in checkpoint for model weights
+    :param strict: Set strict loading
+    :param weights_only: Only load weights (no optimizer/scheduler)
+    """
     if not ckpt_file or not Path(ckpt_file).exists():
         ckpt_folder = Path(ckpt_folder)
         ckpt_file_ll = list(ckpt_folder.rglob("*.pth"))
@@ -96,6 +129,11 @@ def load_checkpoint(
 
 
 def fuse_bn_in_sequential(sequential_module: nn.Module):
+    """
+    In-place fuse Conv2d+BatchNorm2d modules in nn.Sequential blocks.
+    :param sequential_module: Module or Sequential to fuse
+    :return: Module with fusions (and replaced with Identity)
+    """
     module_output = sequential_module
     if isinstance(sequential_module, (nn.Sequential,)):
         for idx in range(len(sequential_module) - 1):
@@ -127,11 +165,17 @@ def fuse_bn_in_sequential(sequential_module: nn.Module):
 
 
 def freeze_module(module: nn.Module):
+    """
+    Set requires_grad=False for all params in module (freeze).
+    """
     for p in module.parameters():
         p.requires_grad = False
 
 
 def unfreeze_module(module: nn.Module):
+    """
+    Set requires_grad=True for all params in module (unfreeze).
+    """
     for p in module.parameters():
         p.requires_grad = True
 
@@ -143,6 +187,14 @@ def simulate_photon_cube(
     num_time_step: int = None,
     max_probability: float = 1.0,
 ):
+    """
+    Stochastic binary sampling of a simulated photon cube, for Monte Carlo inference.
+    :param intensity_ll: Float tensor data (h w t or b h w t)
+    :param oversampling: #times to repeat each time-step
+    :param num_time_step: Truncate/slice output at this length if not None
+    :param max_probability: Scale input by this before sampling
+    :return: Binary (float) simulated photon cube
+    """
     if oversampling > 1:
         if intensity_ll.ndim == 4:
             photon_cube_intensity_ll = repeat(
@@ -175,6 +227,10 @@ def simulate_photon_cube(
 
 
 def taichi_init(device: torch.device):
+    """
+    Setup Taichi (GPU or CPU) based on incoming torch.device.
+    :param device: torch.device object
+    """
     if device.type == "cuda":
         ti.init(arch=ti.gpu)
     else:

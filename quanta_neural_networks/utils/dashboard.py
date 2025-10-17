@@ -1,3 +1,6 @@
+"""
+Dashboard helpers for Streamlit app and experiment interface, including video/image save, plotting, and sidebar/forms.
+"""
 import subprocess
 from pathlib import Path
 from typing import Union, List, Callable
@@ -28,6 +31,12 @@ from quanta_neural_networks.ops.image import (
 
 
 def adjust_photon_cube_limits(photon_cube_kwargs: dict, eventful_warmup: int) -> dict:
+    """
+    Adjusts photon cube argument dictionary for warmup frames.
+    :param photon_cube_kwargs: Keyword arguments for photon cube loading
+    :param eventful_warmup: How many time steps to extend/shift
+    :return: Updated photon_cube_kwargs
+    """
     photon_cube_kwargs["num_time_step"] += eventful_warmup
     photon_cube_kwargs["initial_time_step"] = max(
         photon_cube_kwargs["initial_time_step"] - eventful_warmup,
@@ -47,6 +56,18 @@ def save_image(
     select_pixel: bool = False,
     **kwargs,
 ):
+    """
+    Save or display an image with possible inpainting and quantile normalization.
+    :param image: Image tensor or array
+    :param output_folder: Where to save .png
+    :param label: Caption or filename
+    :param hot_pixel_mask: Optional binary mask
+    :param invert_SPAD_response: If True, invert empirical mean to intensity
+    :param quantile: Quantile for normalization
+    :param show: Display in Streamlit
+    :param select_pixel: Enable pixel selection UI
+    :return: Value if select_pixel is True, else None
+    """
     if isinstance(hot_pixel_mask, np.ndarray):
         image = nearest_neighbor_inpaint(image, hot_pixel_mask)
 
@@ -89,7 +110,17 @@ def save_video(
     **kwargs,
 ):
     """
-    Saves a reconstruction cube as an MP4 video by piping raw frames to an FFmpeg subprocess.
+    Save a stack/sequence of frames as an h264/MP4 video using ffmpeg piping.
+    :param recons_cube: Stack to save/display
+    :param output_folder: Where to save .mp4
+    :param label: Filename
+    :param hot_pixel_mask: Inpaint if given
+    :param downsample_factor: Skip every n-th frame
+    :param invert_SPAD_response: Apply physical inverse to SPAD output
+    :param quantile: For normalization
+    :param output_fps: Frames per second
+    :param show: Show with Streamlit.video
+    :return: None
     """
     if show:
         logger.info(f"Saving {label.title()}")
@@ -171,13 +202,9 @@ def save_video(
         st.video(str(video_path))
 
 
-def get_available_sub_config(
-    folder: str = "scene", filter_criteria: Callable = None
-) -> List[str]:
+def get_available_sub_config(folder: str = "scene", filter_criteria: Callable = None) -> List[str]:
     """
-    Get available subconfigs
-    :param folder: subconfig folder name
-    :return:
+    List available configuration names from a folder, optionally filtering.
     """
     # Get available scene configs
     cfg_ll = Path(f"{get_original_cwd()}/conf/{folder}").glob("*.yaml")
@@ -191,6 +218,11 @@ def get_available_sub_config(
 
 
 def setup_sidebar(cfg):
+    """
+    Build sidebar numeric/input widgets to configure settings interactively.
+    :param cfg: page configuration object
+    :return: Dict of user selections/inputs
+    """
     return {
         "initial_time_step": st.sidebar.number_input(
             "Initial Time Step",
@@ -226,9 +258,15 @@ def setup_sidebar(cfg):
     }
 
 
-def setup_form(
-    cfg, label: str = "Method Form", button_name: str = "Run", **submit_kwargs
-):
+def setup_form(cfg, label: str = "Method Form", button_name: str = "Run", **submit_kwargs):
+    """
+    Build and display a Streamlit form interface for method and visualization params.
+    :param cfg: Configuration
+    :param label: Form label
+    :param button_name: Button label
+    :param submit_kwargs: Extra kwargs for submit button
+    :return: (form_submit_return, ...) tuple of kwargs from form inputs
+    """
     # Setup HiPPO form
     form = st.form(label)
     with form:
@@ -257,6 +295,9 @@ def setup_form(
 
 
 def _log_and_display(text):
+    """
+    Print text and log via Streamlit/loguru.
+    """
     st.text(str(text))
     logger.info(text)
 
@@ -269,6 +310,15 @@ def plot_layer_stats(
     downsample_factor: int = 8,
     tag: str = "dense",
 ):
+    """
+    Build interactive plots and save animated videos showing network activations/churn/statistics.
+    :param stats_dict: Per-layer statistics dict
+    :param output_folder: Video save location
+    :param photon_cube_shape: Shape for normalization/bitrates
+    :param spad_frame_rate: SPAD frame rate for time axis
+    :param downsample_factor: Steps for animation
+    :param tag: Label for filenames and UI
+    """
     def _frame_update(index):
         im_1.set_data(activations_ll[index])
         im_2.set_data(changes_ll[index])
@@ -372,6 +422,9 @@ def plot_layer_stats(
 def plot_cumulative_counts(
     dense_cumulative_counts, eventful_cumulative_counts, ax, title: str
 ):
+    """
+    Plot and annotate two cumulative FLOP/samples curves.
+    """
     with plt.style.context("science"):
         ax.plot(*dense_cumulative_counts, label="Dense", linewidth=2)
         ax.plot(*eventful_cumulative_counts, label="Eventful", linewidth=2)
@@ -409,6 +462,9 @@ def plot_effective_framerate(
     figsize: tuple[float, float] = (7.83, 7),
     show: bool = True,
 ) -> plt.Figure:
+    """
+    Plot, save, and (optionally) display effective frame rate as a function of time.
+    """
     fig, ax_ll = plt.subplots(figsize=figsize, nrows=2, sharex=False)
 
     gap_ll = np.diff(t_index_ll, prepend=0)

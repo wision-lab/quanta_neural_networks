@@ -1,8 +1,21 @@
+"""
+Depth Prediction Transformer (DPT) heads and support modules.
+Implements various convolutional and fusion blocks for depth prediction.
+"""
 import torch.nn as nn
 import torch.nn.functional as F
 
 
 def _make_scratch(in_shape, out_shape, groups=1, expand=False):
+    """
+    Create scratch layers for feature merging, optionally expanding feature dims.
+
+    :param in_shape: Input channel structure
+    :param out_shape: Output channels
+    :param groups: Grouped conv param
+    :param expand: If true, multiply output dims for deeper networks
+    :return: nn.Module scratch container
+    """
     scratch = nn.Module()
 
     out_shape1 = out_shape
@@ -60,6 +73,14 @@ def _make_scratch(in_shape, out_shape, groups=1, expand=False):
 
 
 def _make_fusion_block(features, use_bn, size=None):
+    """
+    Create fusion block for joining multi-scale features with/without batch norm.
+
+    :param features: Number of feature channels
+    :param use_bn: Use batch norm if True
+    :param size: Explicit output size
+    :return: FeatureFusionBlock instance
+    """
     return FeatureFusionBlock(
         features,
         nn.ReLU(False),
@@ -72,7 +93,9 @@ def _make_fusion_block(features, use_bn, size=None):
 
 
 class ResidualConvUnit(nn.Module):
-    """Residual convolution module."""
+    """
+    Residual convolution block with two convs, optional BN, and shortcut connection.
+    """
 
     def __init__(self, features, activation, bn):
         """Init.
@@ -113,13 +136,11 @@ class ResidualConvUnit(nn.Module):
         self.activation = activation
 
     def forward(self, x):
-        """Forward pass.
+        """
+        Run forward pass through residual conv block.
 
-        Args:
-            x (tensor): input
-
-        Returns:
-            tensor: output
+        :param x: Input feature map
+        :return: Output feature map
         """
 
         out = self.activation(x)
@@ -139,7 +160,9 @@ class ResidualConvUnit(nn.Module):
 
 
 class FeatureFusionBlock(nn.Module):
-    """Feature fusion block."""
+    """
+    Block for fusing and upsampling multi-scale features in DPT head.
+    """
 
     def __init__(
         self,
@@ -183,10 +206,12 @@ class FeatureFusionBlock(nn.Module):
         self.size = size
 
     def forward(self, *xs, size=None):
-        """Forward pass.
+        """
+        Forward fusion and upsampling.
 
-        Returns:
-            tensor: output
+        :param xs: Feature maps to fuse
+        :param size: Optional size override
+        :return: Output fused/upsampled feature
         """
         output = xs[0]
 
@@ -213,6 +238,9 @@ class FeatureFusionBlock(nn.Module):
 
 
 class ConvBlock(nn.Module):
+    """
+    Simple conv+BN+ReLU block.
+    """
     def __init__(self, in_feature, out_feature):
         super().__init__()
 
@@ -223,10 +251,20 @@ class ConvBlock(nn.Module):
         )
 
     def forward(self, x):
+        """
+        Forward through convolutional block.
+
+        :param x: Input tensor
+        :return: Output feature map
+        """
         return self.conv_block(x)
 
 
 class DPTHead(nn.Module):
+    """
+    DPT-style multi-scale depth prediction head for transformer backbones.
+    Projects and fuses four intermediate features, upsamples, and outputs depth.
+    """
     def __init__(
         self,
         in_channels,
@@ -311,6 +349,13 @@ class DPTHead(nn.Module):
         )
 
     def forward(self, out_features, get_feature_representation: bool = False):
+        """
+        Forward pass through DPT head.
+
+        :param out_features: List of tensors from intermediate encoder layers
+        :param get_feature_representation: Whether to return intermediate features too
+        :return: Predicted depth or (depth, features)
+        """
         out = []
         for i, x in enumerate(out_features):
             x = self.projects[i](x)

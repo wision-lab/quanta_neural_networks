@@ -1,43 +1,75 @@
+"""
+Timer utility classes for benchmarking and wall-time measurement.
+"""
+
 import time
 
 import torch
 
 
 class Timer:
+    """
+    Base timer interface for benchmarking (abstract base).
+    """
     @property
     def elapsed_time(self):
+        """
+        Return the measured elapsed time.
+        """
         raise NotImplementedError
 
     def pause(self):
+        """
+        Pause the timer (if supported).
+        """
         raise NotImplementedError
 
     def resume(self):
+        """
+        Resume the timer after a pause.
+        """
         raise NotImplementedError
 
     def __float__(self):
+        """
+        Return timer value as float (seconds).
+        """
         return float(self.elapsed_time)
 
     def __coerce__(self, other):
+        """
+        Coerce timer to float for numeric operations.
+        """
         return float(self), other
 
     def __str__(self):
+        """
+        String representation of timer value.
+        """
         return str(float(self))
 
     def __format__(self, format_spec):
+        """
+        Custom string formatting for timer.
+        """
         return f"{float(self) :{format_spec}}"
 
     def __repr__(self):
+        """
+        Repr representation of timer value.
+        """
         return str(float(self))
 
 
 class CPUTimer(Timer):
     """
     Context manager to measure CPU time.
-    Example ::
+
+    Usage::
 
         >>> with CPUTimer() as t:
         >>>      time.sleep(2)
-        >>> t.elapsed_time # 2 ish, highest precision afforded by your machine
+        >>> t.elapsed_time # 2 seconds, approximately
     """
 
     def __init__(self, buffer_size: int = None):

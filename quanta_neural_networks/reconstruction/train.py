@@ -1,5 +1,5 @@
 """
-Train projection on photon-cube data
+Training entrypoint for reconstruction models.
 """
 
 from pathlib import Path
@@ -36,6 +36,11 @@ if torch.cuda.is_available():
     version_base="1.2",
 )
 def main(cfg):
+    """
+    Train a reconstruction model using provided configuration.
+
+    :param cfg: Configuration/parameters (e.g. Hydra config)
+    """
     device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
     logger.info(f"Using device {device}")

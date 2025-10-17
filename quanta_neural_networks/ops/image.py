@@ -1,3 +1,6 @@
+"""
+Image and scientific array utilities for intensity, gamma correction, tone mapping, and inpainting.
+"""
 import random
 from random import random
 
@@ -16,14 +19,14 @@ def intensity_from_empirical_mean(
     quantile: float = 0.975,
 ):
     """
-    Get intensities from empirical m
+    Calculate linear image intensity from empirical photon mean.
 
-
-    Assumes zero-dark current (for now)
-
-    :param empirical_mean: Empirical mean across bit-planes (or a bit-plane trajectory)
-    :param quantum_eff: Of the SPAD. Around 50% for recent (~2022) SPADs.
-    :return:
+    :param empirical_mean: Array or tensor, empirical photon mean
+    :param quantum_eff: SPAD quantum efficiency
+    :param srgb_gamma_correct: If True, apply sRGB gamma correction
+    :param gamma_correction: Gamma factor for final mapping
+    :param quantile: Upper quantile for tone mapping
+    :return: Rescaled intensity
     """
     # Linear intensity
 
@@ -52,6 +55,9 @@ def tone_map_intensity(
     srgb_gamma_correct: bool = True,
     gamma_correction: float = 1.0,
 ):
+    """
+    Tone-map intensity to compress highlights and match display/gamma needs.
+    """
     # Map 97th percentile to 1
     intensity = intensity / np.quantile(intensity, quantile)
     intensity = np.clip(intensity, 0, 1)
@@ -68,6 +74,9 @@ def tone_map_intensity(
 
 
 def gamma_correct(img, gamma_correction: float = 1.0):
+    """
+    Apply gamma curve correction to image data.
+    """
     dtype = img.dtype
     if np.issubdtype(dtype, np.integer):
         img = img / 255.0
@@ -82,14 +91,7 @@ def gamma_correct(img, gamma_correction: float = 1.0):
 
 def srgb_to_linear(srgb):
     """
-    Gamma removal following sRGB convention
-
-    See:
-    https://en.wikipedia.org/wiki/SRGB#Transfer_function_(%22gamma%22)
-    https://en.wikipedia.org/wiki/Gamma_correction#Computer_displays
-
-    :param srgb: sRGB space image
-    :return: linear image
+    Decode sRGB-encoded image to linear intensity range.
     """
     dtype = srgb.dtype
     is_integer_subdtype = np.issubdtype(dtype, np.integer)
@@ -110,14 +112,7 @@ def srgb_to_linear(srgb):
 
 def linear_to_srgb(linear):
     """
-    Gamma mapping following sRGB convention
-
-    See:
-    https://en.wikipedia.org/wiki/SRGB#Transfer_function_(%22gamma%22)
-    https://en.wikipedia.org/wiki/Gamma_correction#Computer_displays
-
-    :param linear: linear image
-    :return: sRGB image
+    Encode linear image intensities as sRGB.
     """
     dtype = linear.dtype
     is_integer_subdtype = np.issubdtype(dtype, np.integer)
@@ -151,21 +146,7 @@ def draw_bit_plane(
     photon_count_offset: float = 0.0,
 ):
     """
-    Numba version
-    Sample a stochastic bit_plane as:
-        Ber(1 - np.exp(-quantum_eff * scale_factor * (photon_count_tensor + offset)))
-
-    :param photon_count_tensor: Approximate incident photon count
-        Could be from simulation or rendering techniques
-        Size (h, w) or (h, w, n)
-        n -> multiple photon count tensors
-
-    :param quantum_eff: Of the SPAD. Around 50% for recent (~2022) SPADs.
-    :param scale_factor: Set such that 0.002 < PPP < 2
-        Note: set scale_factor for 8-bit images assuming they're normalized between 0...1
-    :param photon_count_offset: Ensure low-light is ~ 0.002 PPP
-
-    :return: binary bit-plane (h, w) or (h, w, n)
+    Stochastic bit-plane simulation given photon statistics and SPAD parameters.
     """
     photo_electron_count = (
         quantum_eff * scale_factor * (photon_count_tensor + photon_count_offset)
@@ -176,11 +157,7 @@ def draw_bit_plane(
 
 def inpaint_img(img, mask, **inpaint_kwargs):
     """
-    Apply cv2 inpainting
-    :param img: image
-    :param mask: binary mask. 1-> areas to inpaint
-    :param inpaint_kwargs: supplied to cv2.inpaint
-    :return:
+    Inpaint missing/corrupt pixels in an image using OpenCV's inpainting.
     """
     inpaint_kwargs.update({"inpaintRadius": 10})
 
@@ -198,11 +175,7 @@ def inpaint_img(img, mask, **inpaint_kwargs):
 
 def nearest_neighbor_inpaint(array: torch.Tensor, hot_pixel_mask: np.ndarray):
     """
-    Inpaint based on nearest neighbors
-
-    :param array: of shape (h, w) or (h, w, c)
-    :param hot_pixel_mask: of shape (h, w). Binary. 1 indicates where to inpaint
-    :return: inpainted array of shape (h,w) or (h, w, c)
+    Inpaint hot pixels using nearest neighbors (KD-tree spatial search).
     """
     i_ll, j_ll = np.where(1 - hot_pixel_mask)
     tree = spatial.KDTree(list(zip(i_ll.ravel(), j_ll.ravel())))

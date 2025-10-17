@@ -1,14 +1,14 @@
-# Copyright (c) Meta Platforms, Inc. and affiliates.
+# This file contains code adapted from Meta's DINO project (https://github.com/facebookresearch/dino),
+# licensed under the Apache License, Version 2.0 (the "License").
+# See LICENSE or http://www.apache.org/licenses/LICENSE-2.0 for details.
 #
-# This source code is licensed under the Apache License, Version 2.0
-# found in the LICENSE file in the root directory of this source tree.
+# Additional modifications copyright 2025 Varun.
 
 # References:
 #   https://github.com/facebookresearch/dino/blob/main/vision_transformer.py
 #   https://github.com/rwightman/pytorch-image-models/tree/master/timm/models/vision_transformer.py
 
 import math
-from copy import copy
 from functools import partial
 from typing import Sequence, Tuple, Union, Callable
 
@@ -53,6 +53,31 @@ def named_apply(
 
 
 class DinoVisionTransformer(nn.Module):
+    """
+    Transformer backbone adapted from Meta's DINO (https://github.com/facebookresearch/dino)
+    under Apache License 2.0. See file header for license details.
+
+    :param dino_img_size: Input image size
+    :param vit_patch_size: Patch size
+    :param patch_stride_factor: Fraction of stride vs patch size, 0..1
+    :param in_chans: Channels in input image
+    :param embed_dim: Embedding dimension
+    :param depth: Number of transformer layers
+    :param num_heads: Attention heads
+    :param mlp_ratio: Ratio of MLP hidden dim to embedding dim
+    :param qkv_bias: Use bias in QKV projections
+    :param proj_bias: Use bias in projection
+    :param ffn_bias: Use bias in FFN
+    :param init_values: Initial value for layer scaling
+    :param act_layer: Activation layer (default: GELU)
+    :param num_register_tokens: Extra register tokens (DINOv2)
+    :param interpolate_antialias: Apply antialias for embedding resizing
+    :param interpolate_offset: Positional embedding interpolation offset
+
+    .. note::
+        This architecture is directly adapted from Meta's DINO and DINOv2 projects, Apache-2.0.
+    """
+
     def __init__(
         self,
         dino_img_size=518,
@@ -160,7 +185,17 @@ class DinoVisionTransformer(nn.Module):
             nn.init.normal_(self.register_tokens, std=1e-6)
         named_apply(init_weights_vit_timm, self)
 
-    def interpolate_pos_encoding(self, x, w, h):
+    def interpolate_pos_encoding(
+        self, x: Float[Tensor, "batch seq embed_dim"], w: int, h: int
+    ) -> Float[Tensor, "batch seq embed_dim"]:
+        """
+        Interpolates positional encoding for variable-sized inputs.
+
+        :param x: Image tokens, Float[Tensor, "batch seq embed_dim"]
+        :param w: Width after patchifying
+        :param h: Height after patchifying
+        :return: Adjusted positional embeddings, Float[Tensor, "batch seq embed_dim"]
+        """
         previous_dtype = x.dtype
         npatch = x.shape[1] - 1
         N = self.pos_embed.shape[1] - 1
@@ -204,7 +239,18 @@ class DinoVisionTransformer(nn.Module):
             previous_dtype
         )
 
-    def prepare_tokens_with_masks(self, x, masks=None):
+    def prepare_tokens_with_masks(
+        self,
+        x: Float[Tensor, "batch channels height width"],
+        masks: Bool[Tensor, "batch num_patches"] = None,
+    ) -> Float[Tensor, "batch seq embed_dim"]:
+        """
+        Prepares input tokens by adding class tokens, processing masks, and encoding position.
+
+        :param x: Image input, Float[Tensor, "batch channels height width"]
+        :param masks: Optional masks, Bool[Tensor, "batch num_patches"]
+        :return: Token tensor, Float[Tensor, "batch seq embed_dim"]
+        """
         B, nc, w, h = x.shape
         x = self.patch_embed(x)
 
@@ -247,12 +293,22 @@ class DinoVisionTransformer(nn.Module):
 
     def get_intermediate_layers(
         self,
-        x: torch.Tensor,
+        x: Float[Tensor, "batch channels height width"],
         n: Union[int, Sequence] = 1,  # Layers or n last layers to take
         reshape: bool = False,
         return_class_token: bool = False,
-        norm=True,
-    ) -> Tuple[Union[torch.Tensor, Tuple[torch.Tensor]]]:
+        norm: bool = True,
+    ) -> Tuple[Float[Tensor, "batch ..."], ...]:
+        """
+        Returns intermediate layer outputs.
+
+        :param x: Input batch, Float[Tensor, "batch channels height width"]
+        :param n: Number/layers to extract
+        :param reshape: Reshape to feature map layout
+        :param return_class_token: Also return class token output
+        :param norm: Apply normalization
+        :return: Tuple of outputs per selected layer
+        """
         outputs = self._get_intermediate_layers_not_chunked(x, n)
         if norm:
             outputs = [self.norm(out) for out in outputs]
@@ -281,6 +337,20 @@ class DinoVisionTransformer(nn.Module):
 
 
 class DinoVisionTransformerSSD(DinoVisionTransformer):
+    """
+    Dino backbone with SSD head, adapted from Meta DINO and DepthAnything (https://github.com/isl-org/Depth-Anything)
+    under Apache License 2.0 and original DepthAnything license.
+    For license details see repo links and header.
+
+    :param state_dim: State vector dimension used in SSD
+    :param subsampling: Frame/time subsampling factor
+    :param memory_size: Memory window for integrator
+    Other parameters as in DinoVisionTransformer.
+
+    .. note::
+      Derived from Meta DINO (Apache-2.0) with DepthAnything-v2 design conventions.
+    """
+
     def __init__(
         self,
         state_dim: int = 8,
@@ -393,9 +463,7 @@ class DinoVisionTransformerSSD(DinoVisionTransformer):
         quantile: float = 1.0,
         hot_pixel_mask: Bool[np.ndarray, "h w"] = None,
         **integrator_kwargs,
-    ) -> tuple[
-        Float[Tensor, "seq_len batch channels"], tuple[int, int], list[int, ...]
-    ]:
+    ) -> tuple[Float[Tensor, "seq_len batch channels"], tuple[int, int], list[int]]:
         h, w, t = photon_cube.shape
         t_index_ll = list(range(1, t + 1))
 
@@ -465,7 +533,7 @@ class DinoVisionTransformerSSD(DinoVisionTransformer):
         use_tqdm: bool = False,
         **integrator_kwargs,
     ) -> tuple[
-        list[Float[Tensor, "seq_len batch channels"]], tuple[int, int], list[int, ...]
+        list[Float[Tensor, "seq_len batch channels"]], tuple[int, int], list[int]
     ]:
         h, w, t = photon_cube.shape
 
@@ -553,7 +621,7 @@ class DinoVisionTransformerSSD(DinoVisionTransformer):
         use_tqdm: bool = False,
         clear_states: bool = True,
         **integrator_kwargs,
-    ) -> tuple[tuple[Tensor, ...], list[int]]:
+    ) -> tuple[Tuple[Float[Tensor, "..."], ...], list[int]]:
         if online:
             (
                 outputs,

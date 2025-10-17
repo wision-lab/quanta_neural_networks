@@ -1,5 +1,5 @@
 """
-Dashboard for adaptive EMA on a photon-cube
+Interactive dashboard for Bayesian integrator experimentation/visualization.
 """
 from pathlib import Path
 
@@ -32,6 +32,11 @@ from quanta_neural_networks.utils.timer import CudaTimer, CPUTimer
 )
 @torch.no_grad()
 def main(cfg):
+    """
+    Launch an interactive dashboard for Bayesian integrator experiments.
+
+    :param cfg: Configuration settings for dashboard run
+    """
     # Get overrides from sidebar
     overrides_dict = {"scene": None}
     overrides_ll = []

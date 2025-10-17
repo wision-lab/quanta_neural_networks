@@ -1,5 +1,5 @@
 """
-Train on photon-cube Kubric dataset
+Main training script for point_tracking on photon-cube Kubric dataset.
 """
 from pathlib import Path
 
@@ -41,6 +41,11 @@ if torch.cuda.is_available():
     version_base="1.2",
 )
 def main(cfg):
+    """
+    Train a point tracking model using the provided configuration.
+
+    :param cfg: Hydra-configured settings object
+    """
     device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
     # Taichi init

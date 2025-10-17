@@ -1,5 +1,5 @@
 """
-Plotting helpers
+Plotting and visualization helpers for analysis and result reporting.
 """
 from dataclasses import dataclass
 
@@ -14,19 +14,18 @@ SAVEFIG_PDF_KWARGS = dict(dpi=150, transparent=True, bbox_inches="tight")
 
 def mpl_color_cycler(i: int):
     """
-    Returns matplotlib default color cycle
-    :param i: color index
+    Access the i-th default matplotlib color for plotted lines/markers.
+    :param i: Color index
+    :return: Hex or RGB color as string/int
     """
     return plt.rcParams["axes.prop_cycle"].by_key()["color"][i]
 
 
 def arrowed_spines(ax, use_dark: bool = False):
     """
-    Source: https://matplotlib.org/stable/gallery/spines/centered_spines_with_arrows.html
-
-    :param fig:
-    :param ax:
-    :return:
+    Add centered axes with arrowheads to a matplotlib axes.
+    :param ax: The axes to modify
+    :param use_dark: Use white instead of black for markers
     """
 
     # Move the left and bottom spines to x = 0 and y = 0, respectively.
@@ -47,6 +46,12 @@ def arrowed_spines(ax, use_dark: bool = False):
 
 
 def color_depth(normalized_tensor: torch.Tensor, colors: colormaps) -> torch.Tensor:
+    """
+    Map normalized tensor values to color images using a colormap.
+    :param normalized_tensor: Input normalized values [0,1]
+    :param colors: Colormap to use
+    :return: Colored tensor
+    """
     return colors(normalized_tensor)[..., :3]
 
 
@@ -63,6 +68,9 @@ params = {
 
 @dataclass
 class PlotInfo:
+    """
+    Container for matplotlib plot/axes handles and settings.
+    """
     ylabel: str
     fig: Figure
     ax: Axes

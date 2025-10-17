@@ -1,5 +1,5 @@
 """
-Array ops
+Array and tensor utility operations for computer vision and scientific computing.
 """
 from math import ceil, floor
 from math import log2
@@ -14,12 +14,13 @@ from torch import Tensor
 
 def shift_2d_replace(data, dx, dy, constant=False):
     """
-    Shifts the array in two dimensions while setting rolled values to constant
-    :param data: The 2d numpy array to be shifted
-    :param dx: The shift in x
-    :param dy: The shift in y
-    :param constant: The constant to replace rolled values with
-    :return: The shifted array with "constant" where roll occurs
+    Shift a 2D numpy array, replacing the rolled values with a constant.
+    
+    :param data: The 2D numpy array to be shifted
+    :param dx: The shift in x direction (columns)
+    :param dy: The shift in y direction (rows)
+    :param constant: The constant to replace rolled values
+    :return: Shifted array with constant values in new/rolled cells
     """
     shifted_data = np.roll(data, dx, axis=1)
     if dx < 0:
@@ -36,6 +37,9 @@ def shift_2d_replace(data, dx, dy, constant=False):
 
 
 def axis_varying_roll(array, roll_i, roll_j, shift_k):
+    """
+    Roll slices in a 3D array along 1st and 2nd axes, with axis-varying shift indices for each slice of 3rd axis.
+    """
     assert roll_i.ndim == roll_j.ndim == shift_k.ndim == 1
     assert shift_k.size == roll_i.size == roll_j.size
     assert ((0 <= shift_k) & (shift_k < array.shape[2])).all()
@@ -52,6 +56,9 @@ def axis_varying_roll(array, roll_i, roll_j, shift_k):
 
 
 def axis_varying_slice(array, roll_i, roll_j, shift_k):
+    """
+    Slice a 3D array with variable rolls on each axis; extracted slices can vary in i, j, k.
+    """
     assert roll_i.ndim == roll_j.ndim == shift_k.ndim == 1
     assert shift_k.size == roll_i.size == roll_j.size
     assert ((0 <= shift_k) & (shift_k < array.shape[2])).all()
@@ -64,16 +71,25 @@ def axis_varying_slice(array, roll_i, roll_j, shift_k):
 
 
 def normalize_uint8(img):
+    """
+    Normalize an image to [0, 255] in uint8 dtype, input can be float or int.
+    """
     return float_to_uint8(normalize(img))
 
 
 def normalize(img):
+    """
+    Normalize input image to [0, 1]. Return 0.5 array if max==min.
+    """
     if img.max() == img.min():
         return torch.ones_like(img) * 0.5
     return (img - img.min()) / (img.max() - img.min())
 
 
 def float_to_uint8(img):
+    """
+    Convert a float or integer image to uint8.
+    """
     if isinstance(img, Tensor):
         if img.is_floating_point():
             return (img * 255).to(torch.uint8)
@@ -91,11 +107,7 @@ def float_to_uint8(img):
 @njit(cache=True)
 def meshgrid(x, y, indexing="ij"):
     """
-    Custom implementation of meshgrid
-    :param x:
-    :param y:
-    :param indexing:
-    :return:
+    Create a meshgrid (Numba-accelerated).
     """
     assert indexing in ("ij", "xy")
 
@@ -113,6 +125,9 @@ def meshgrid(x, y, indexing="ij"):
 
 
 def cartesian_product(*arrays):
+    """
+    Compute the Cartesian product of 1D arrays.
+    """
     la = len(arrays)
     dtype = np.result_type(*arrays)
     arr = np.empty([len(a) for a in arrays] + [la], dtype=dtype)
@@ -124,14 +139,7 @@ def cartesian_product(*arrays):
 @vectorize([int64(float64)])
 def dither_round(x: float):
     """
-    Rounding strategy based on dithering
-
-    Ensures E[dither_round(x)] = x
-    i.e., unbiased.
-
-    :param x: floating point value
-    :return: floor(x) + e
-        e ~ Ber(fractional part of x)
+    Unbiased stochastic rounding: returns floor(x) with probability ceil(x)-x, else ceil(x).
     """
     x_int = floor(x)
     x_frac = x - x_int
@@ -140,19 +148,16 @@ def dither_round(x: float):
 
 
 def nearest_power_of_two(number):
+    """
+    Returns the next power of two not less than 'number'.
+    """
     # Returns next power of two following 'number'
     return pow(2, ceil(log2(number)))
 
 
 def zero_pad_to_power_2(array, axis: Tuple = None):
     """
-    Pads array to ensure dims specifed by axis are powers of 2
-
-    Pads at the end, with zeros
-
-    :param array: np.ndarray
-    :param axis: int or sequence of ints
-    :return:
+    Pad array so that shapes along axis/axes are power-of-two, pad at array end.
     """
     if isinstance(axis, int):
         axis = (axis,)
@@ -170,13 +175,7 @@ def zero_pad_to_power_2(array, axis: Tuple = None):
 
 def pad_to_multiple(array: np.ndarray, factor: int, axes: tuple):
     """
-    Zero-pads the input array such that its size along axes is a
-    multiple of factor.
-
-    :param array: The array to pad
-    :param factor: The factor the final size should be a multiple of
-    :param axes: The axes to pad
-    :return: The padded array
+    Pad np.ndarray so its shape on the listed axes is a multiple of 'factor'.
     """
     # Figure out how much we should pad along each axis.
     pad_amounts = []
@@ -193,6 +192,9 @@ def pad_to_multiple(array: np.ndarray, factor: int, axes: tuple):
 
 
 def pad_to_size(x, size, pad_tensor=None):
+    """
+    Pad a torch tensor or numpy array to a target shape using constant tensor fill.
+    """
     # padding = [0, size[1] - x.shape[-1], 0, size[0] - x.shape[-2]]
     # x = func.pad(x, padding, fill=0, padding_mode="constant")
     # The two lines above are not working as expected - maybe there's a
@@ -214,6 +216,9 @@ def pad_to_size(x, size, pad_tensor=None):
 
 
 def reduce_masked_mean(x, mask, dim=None, keepdim=False, eps: float = 1e-6):
+    """
+    Compute mean over elements where mask==True. Support multi-dim tensors and custom axes.
+    """
     # returns shape-1
     # axis can be a list of axes
     assert x.shape == mask.shape
@@ -223,6 +228,9 @@ def reduce_masked_mean(x, mask, dim=None, keepdim=False, eps: float = 1e-6):
 
 
 def reduce_masked_median(x, mask, dim=None):
+    """
+    Compute the median of x across specified mask and dims (NaN-masked).
+    """
     # returns shape-1
     # axis can be a list of axes
     # No dim argument here
@@ -235,10 +243,16 @@ def reduce_masked_median(x, mask, dim=None):
 
 
 def loguniform(low=0, high=1, size=None):
+    """
+    Draw a sample from a log-uniform distribution in [low...high] (float sample).
+    """
     return np.exp(np.random.uniform(np.log(low), np.log(high), size))
 
 
 def floor_multiple_of(x: int, base: int = 5) -> int:
+    """
+    Return x floored to the largest multiple of base not greater than x.
+    """
     return base * floor(x / base)
 
 
@@ -251,23 +265,8 @@ def torch_quantile(
     interpolation: str = "nearest",
     out: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Better torch.quantile for one SCALAR quantile.
-
-    Using torch.kthvalue. Better than torch.quantile because:
-        - No 2**24 input size limit (pytorch/issues/67592),
-        - Much faster, at least on big input sizes.
-
-    Arguments:
-        input (torch.Tensor): See torch.quantile.
-        q (float): See torch.quantile. Supports only scalar input
-            currently.
-        dim (int | None): See torch.quantile.
-        keepdim (bool): See torch.quantile. Supports only False
-            currently.
-        interpolation: {"nearest", "lower", "higher"}
-            See torch.quantile.
-        out (torch.Tensor | None): See torch.quantile. Supports only
-            None currently.
+    """
+    Improved quantile implementation to overcome torch limitations; uses kthvalue.
     """
     # Sanitization: q
     try:

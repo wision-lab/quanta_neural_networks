@@ -1,5 +1,6 @@
 """
-Loading photon cubes, DCR info
+SPAD (Single-Photon Avalanche Diode) dataset utilities.
+Includes functions for interpolation, correction, and loading data cubes.
 """
 from pathlib import Path
 from typing import Union
@@ -15,11 +16,11 @@ from torch import Tensor
 
 def interpolate_W(photon_cube: Tensor, cfa_mask: Tensor) -> Tensor:
     """
-    (Bilinear) interpolates "W" in a RGBW pattern using vectorized PyTorch.
+    Interpolate the photon cube over the color filter array (CFA).
 
-    :param photon_cube: Input tensor of shape (h, w, t).
-    :param cfa_mask: Boolean mask of shape (h, w) where True indicates a W pixel to be interpolated.
-    :return: Photon cube with W pixels interpolated.
+    :param photon_cube: Input photon cube tensor
+    :param cfa_mask: Color filter array mask
+    :return: Interpolated photon cube
     """
     if not isinstance(photon_cube, Tensor):
         photon_cube = torch.from_numpy(photon_cube)
@@ -61,11 +62,11 @@ def interpolate_W(photon_cube: Tensor, cfa_mask: Tensor) -> Tensor:
 
 def interpolate_hot_pixel(photon_cube: Tensor, hot_pixel_mask: Tensor) -> Tensor:
     """
-    (Bilinear) interpolates hot pixels using their 8 neighbors in vectorized PyTorch.
+    Inpaint or correct hot pixels in a photon cube based on mask locations.
 
-    :param photon_cube: Input tensor of shape (h, w, t).
-    :param hot_pixel_mask: Boolean mask of shape (h, w) where True indicates a hot pixel.
-    :return: Photon cube with hot pixels interpolated.
+    :param photon_cube: Input photon cube
+    :param hot_pixel_mask: Mask of hot pixel locations
+    :return: Hot-pixel-corrected photon cube
     """
     if not isinstance(photon_cube, Tensor):
         photon_cube = torch.from_numpy(photon_cube)
@@ -105,7 +106,13 @@ def interpolate_hot_pixel(photon_cube: Tensor, hot_pixel_mask: Tensor) -> Tensor
 
 
 def colorSPAD_correct_func(photon_cube: np.ndarray, colorSPAD_RGBW_CFA: str) -> Tensor:
-    """Performs colorSPAD corrections using PyTorch tensors."""
+    """
+    Apply SPAD color channel correction using RGBW color filter array.
+
+    :param photon_cube: Raw SPAD measurement array
+    :param colorSPAD_RGBW_CFA: CFA type or configuration string
+    :return: Corrected photon cube tensor
+    """
     photon_cube_tensor = torch.from_numpy(photon_cube)
 
     # Perform column swaps and cropping with tensor slicing
@@ -134,22 +141,21 @@ def colorSPAD_correct_func(photon_cube: np.ndarray, colorSPAD_RGBW_CFA: str) -> 
 
 
 def get_photon_cube(
-    file: Union[str, Path],
-    initial_time_step: int = 0,
-    num_time_step: int = 1000,
-    temporal_stride: int = 1,
-    colorSPAD_col_correct: bool = False,
-    colorSPAD_RGBW_CFA: Path = None,
-    dtype=torch.float32,
-    rotate_180: bool = False,
-    flip_lr: bool = False,
-    flip_ud: bool = False,
-    crop_sensor: bool = False,
-    memmap_cube: np.ndarray = None,
-    **kwargs,
+    file: str, initial_time_step: int = 0, num_time_step: int = 1000,
+    temporal_stride: int = 1, colorSPAD_col_correct: bool = False,
+    colorSPAD_RGBW_CFA: str = None, dtype=torch.float32
 ) -> Tensor:
     """
-    Get photon cube from various file types, returning a PyTorch Tensor.
+    Load photon cube data from file with options for color correction and stride.
+
+    :param file: Path to data file
+    :param initial_time_step: Initial timestep offset
+    :param num_time_step: Number of time steps to load
+    :param temporal_stride: Stride over time axis
+    :param colorSPAD_col_correct: Apply color SPAD correction
+    :param colorSPAD_RGBW_CFA: Color filter array (CFA) configuration
+    :param dtype: Output tensor dtype
+    :return: Loaded photon cube tensor
     """
     if isinstance(file, str):
         file = Path(file)

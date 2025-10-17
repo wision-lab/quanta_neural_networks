@@ -1,3 +1,7 @@
+"""
+Implements PIPS++ point tracking core. If adapted from PIPS++ code or paper,
+include citation: https://arxiv.org/abs/2204.00262
+"""
 from typing import Tuple
 
 import numpy as np
@@ -355,7 +359,7 @@ class PhotonEncoder(FeatureEncoder):
         bocpd_gamma: float = 1e-4,
         hot_pixel_mask: Bool[np.ndarray, "h w"] = None,
         **integrator_kwargs,
-    ) -> Tuple[Float[Tensor, "num_frame channels height width"], list[int, ...],]:
+    ) -> tuple[Float[Tensor, "num_frame channels height width"], list[int]]:
         height, width, t = photon_cube.shape
         t_index_ll = list(range(1, t + 1))
 
@@ -419,7 +423,7 @@ class PhotonEncoder(FeatureEncoder):
         clear_states: bool = True,
         hot_pixel_mask: Bool[np.ndarray, "h w"] = None,
         **integrator_kwargs,
-    ) -> tuple[Float[Tensor, "num_frame channels height width"], list[int],]:
+    ) -> tuple[Float[Tensor, "num_frame channels height width"], list[int]]:
         height, width, t = photon_cube.shape
 
         # Clear states
@@ -492,6 +496,25 @@ class PhotonEncoder(FeatureEncoder):
 
 
 class PointTracker(nn.Module):
+    """
+    Point tracker module, inspired by/derived from PIPS++ methodology.
+
+    :param state_dim: State dimension for sequential modeling
+    :param subsampling: Frame subsampling factor
+    :param corr_level: Correlation feature levels
+    :param corr_radius: Window radius in correlation-block
+    :param spatial_stride: Feature stride
+    :param latent_dim: Latent dimension
+    :param num_delta_block: Number of delta blocks
+    :param delta_kernel_size: Delta block kernel size
+    :param delta_hidden_dim: Hidden dim for delta blocks
+    :param num_pips_iter: Number of PIPS iterations
+    :param integrator_kwargs: Extra integrator args
+
+    .. note::
+        Some blocks inspired by the PIPS++ paper and project:
+        https://arxiv.org/abs/2204.00262.
+    """
     def __init__(
         self,
         state_dim: int = 8,
@@ -537,7 +560,7 @@ class PointTracker(nn.Module):
         coords_init: Int[Tensor, "num_points num_coords"],
         spatial_stride: int,
         beautify: bool = False,
-    ):
+    ) -> Float[Tensor, "num_preds num_frame num_points num_coords"]:
         feature_correlation_func = CorrelationBlock(
             feature_map_ll, num_levels=self.corr_levels, radius=self.corr_radius
         )
@@ -669,7 +692,15 @@ class PointTracker(nn.Module):
         chaining_length: int = None,
         beautify: bool = False,
         **integrator_kwargs,
-    ):
+    ) -> tuple[Float[Tensor, "num_preds num_frame num_points num_coords"], Float[Tensor, "..."], list[int]]:
+        """
+        Predicts point tracks for input video (photon_cube) and initial coordinates.
+
+        :param photon_cube: Input tensor, Bool[Tensor, "height width time"]
+        :param coords_init: Initial point coords, Float[Tensor, "num_points num_coords"]
+        :param bocpd_gamma: (Optional) Integrator gamma
+        :return: Tuple (track_predictions, features, time_indices)
+        """
         assert coords_init.shape[-1] == 2
 
         height, width, _ = photon_cube.shape

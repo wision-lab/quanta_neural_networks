@@ -1,5 +1,8 @@
 """
-Dense network with space-time factorization adopted from https://arxiv.org/pdf/2305.10006
+Dense network with space-time factorization. Implementation inspired by:
+https://arxiv.org/pdf/2305.10006 (EfficientSSD).
+
+If code is adapted/copied from the original repo, cite accordingly here.
 """
 
 from typing import Callable
@@ -7,8 +10,7 @@ from typing import Callable
 import numpy as np
 import torch
 from einops import rearrange
-from jaxtyping import Bool
-from jaxtyping import Float
+from jaxtyping import Bool, Float
 from torch import nn, Tensor
 from torch.nn import functional as F
 from loguru import logger
@@ -82,7 +84,7 @@ class DenseBlock(nn.Module):
 
     def forward(
         self, x: Float[Tensor, "seq_len channels height width"], t_index_ll: list[int]
-    ):
+    ) -> tuple[Float[Tensor, "seq_len channels height width"], list[int]]:
         spatial_out = self.spatial_conv(x)
         temporal_out, t_index_ll = self.ssd(x, t_index_ll)
 
@@ -129,7 +131,7 @@ class ResidualDenseBlock(nn.Module):
 
     def forward(
         self, x: Float[Tensor, "seq_len channels height width"], t_index_ll: list[int]
-    ):
+    ) -> tuple[Float[Tensor, "seq_len channels height width"], list[int]]:
         input_ll = torch.chunk(x, chunks=self.group_num, dim=1)
 
         dense_in = input_ll[0]
@@ -179,6 +181,19 @@ class ResidualDenseBlock(nn.Module):
 
 
 class EfficientSSD(nn.Module):
+    """
+    EfficientSSD model, as in the original paper https://arxiv.org/pdf/2305.10006
+
+    :param channels: Channel dimension for inner layers
+    :param state_dim: State dim for SSD
+    :param subsampling: Subsampling interval
+    :param group_num: Number of dense groups
+    :param units: Number of residual dense units
+    :param integrator_kwargs: Args for the integrator
+
+    .. note::
+        Inspired by EfficientSSD (arxiv:2305.10006).
+    """
     def __init__(
         self,
         channels: int = 64,
@@ -258,7 +273,15 @@ class EfficientSSD(nn.Module):
         photon_cube: Float[Tensor, "h w t"],
         bocpd_gamma: float = 1e-4,
         hot_pixel_mask: Bool[np.ndarray, "h w"] = None,
-    ) -> tuple[Float[Tensor, "h w seq_len"], list[int, ...],]:
+    ) -> tuple[Float[Tensor, "h w seq_len"], list[int]]:
+        """
+        Forward pass to reconstruct with EfficientSSD.
+
+        :param photon_cube: Input photon event tensor, Float[Tensor, "height width time"]
+        :param bocpd_gamma: Integrator argument
+        :param hot_pixel_mask: Mask for hot/dead pixels
+        :return: Tuple (reconstruction, time_indices)
+        """
         height, width, t = photon_cube.shape
         t_index_ll = np.arange(1, t + 1)
 
@@ -287,8 +310,8 @@ class EfficientSSD(nn.Module):
         photon_cube: Float[Tensor, "h w t"],
         bocpd_gamma: float = 1e-4,
         hot_pixel_mask: Bool[np.ndarray, "h w"] = None,
-        clear_states: bool = True,
-    ) -> tuple[Float[Tensor, "h w seq_len"], list[int, ...]]:
+        clear_states: bool = True
+    ) -> tuple[Float[Tensor, "h w seq_len"], list[int]]:
         height, width, t = photon_cube.shape
 
         # Clear states
@@ -300,12 +323,12 @@ class EfficientSSD(nn.Module):
             photon_cube,
             bocpd_gamma=bocpd_gamma,
             hot_pixel_mask=hot_pixel_mask,
-            subsampling=self.first_layer_subsampling,
+            subsampling=self.subsampling,
             clear_states=clear_states,
         )
         x_ll = rearrange(x_ll, "h w t -> t 1 h w")
         t_index_ll = t_index_ll[
-            self.first_layer_subsampling - 1 :: self.first_layer_subsampling
+            self.subsampling - 1 :: self.subsampling
         ]
 
         out_t_index_ll = []
