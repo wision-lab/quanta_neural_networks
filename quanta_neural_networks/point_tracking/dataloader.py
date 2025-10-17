@@ -1,3 +1,10 @@
+"""
+Dataset for point tracking training and evaluation.
+
+This module provides a PyTorch dataset for loading point tracking data,
+including intensity sequences, tracked point trajectories, and occlusion masks.
+"""
+
 import random
 from math import ceil
 from pathlib import Path
@@ -13,26 +20,24 @@ from torch.utils.data import Dataset
 
 from quanta_neural_networks.reconstruction.dataloader import get_intensity_cube
 
-"""
-Dataloder that outputs binary sequence, tracked points and occlusion masks
-
-Inputs:
-- 
-
-Outputs: dictionary containing 
-- binary sequence (from 16X interpolation): (T*16, 256, 256, 3)
-- tracked points: (N, T, 3)
-- occluded: occlusion mask of shape (N,T) -- corresponds to order in tracked points 
-- Optional -- original mp4: (T*16, 256, 256, 3), if return_clean_video=True
-
-Here we use T = 128
-
-Example: video, target_points, occluded
-torch.Size([1, 128, 3, 256, 256]) torch.Size([1, 3138, 128, 2]) torch.Size([1, 3138, 128])
-"""
-
 
 class TrackingDataset(Dataset):
+    """
+    Dataset for point tracking with intensity sequences and trajectories.
+    
+    This dataset loads intensity sequences, tracked point trajectories, and
+    occlusion masks for training point tracking models.
+    
+    Outputs:
+    - binary sequence (from 16X interpolation): (T*16, 256, 256, 3)
+    - tracked points: (N, T, 2) 
+    - occluded: occlusion mask of shape (N,T)
+    
+    Here we use T = 128
+    
+    Example: video, target_points, occluded
+    torch.Size([1, 128, 3, 256, 256]) torch.Size([1, 3138, 128, 2]) torch.Size([1, 3138, 128])
+    """
     def __init__(
         self,
         dataset_location: str | Path,
@@ -42,25 +47,27 @@ class TrackingDataset(Dataset):
         photon_cube_fps: int = 64_000,
         trajectory_fps: int = 1_000,
         max_time_step: int = 2048,
-        max_points: int = None,
+        max_points: int | None = None,
         trajectory_subsampling: int = 64,
         mix_random_points: bool = True,
         data_augment: bool = True,
-    ):
+    ) -> None:
         """
-
-        :param dataset_location:
-        :param split:
-        :param use_half_gt:
-        :param intensity_fps:
-        :param photon_cube_fps:
-        :param trajectory_fps:
-        :param max_time_step:
-        :param max_points:
-        :param trajectory_subsampling:
-        :param mix_random_points: if True, mix randomly chosen points in addition to
-            points with highest movement.
-            else: choose only points with highest-max_points movement (top-k)
+        Initialize the tracking dataset.
+        
+        :param dataset_location: Path to the dataset directory
+        :param split: Dataset split ('train' or 'val')
+        :param use_half_gt: Whether to use only the second half of trajectories
+        :param intensity_fps: Frames per second for intensity data
+        :param photon_cube_fps: Frames per second for photon cube data
+        :param trajectory_fps: Frames per second for trajectory data
+        :param max_time_step: Maximum number of time steps
+        :param max_points: Maximum number of points to track (None for all)
+        :param trajectory_subsampling: Subsampling factor for trajectories
+        :param mix_random_points: If True, mix randomly chosen points in addition to
+            points with highest movement. Else: choose only points with highest
+            movement (top-k)
+        :param data_augment: Whether to apply data augmentation
         """
         self.dataset_location = Path(dataset_location)
         self.use_half_gt = use_half_gt
@@ -95,10 +102,21 @@ class TrackingDataset(Dataset):
         self.mix_random_points = mix_random_points
         self.data_augment = data_augment
 
-    def __len__(self):
+    def __len__(self) -> int:
+        """
+        Return the number of samples in the dataset.
+        
+        :return: Number of samples
+        """
         return len(self.intensity_cube_ll)
 
-    def __getitem__(self, idx):
+    def __getitem__(self, idx: int) -> tuple[str, Float[Tensor, "height width time"], Float[Tensor, "num_frame num_points coords"], Float[Tensor, "num_frame num_points"]]:
+        """
+        Get a sample from the dataset.
+        
+        :param idx: Sample index
+        :return: Tuple of (sequence_name, intensity_sequence, trajectory, unoccluded_mask)
+        """
         sequence_name = self.intensity_cube_ll[idx].parent.name
 
         intensity_ll = get_intensity_cube(

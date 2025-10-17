@@ -15,5 +15,7 @@ quanta_neural_networks.egg-info
 weights
 .pytest_cache
 .ipynb_checkpoints
+scripts
+
 
 data/assets

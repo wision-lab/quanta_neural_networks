@@ -1,3 +1,10 @@
+"""
+Utility functions for point tracking visualization and processing.
+
+This module contains helper functions for point tracking including visualization,
+coordinate estimation, and various image processing utilities.
+"""
+
 from math import floor
 from pathlib import Path
 
@@ -15,7 +22,13 @@ from torch.nn import functional as F
 from torch.utils.tensorboard import SummaryWriter
 
 
-def spatial_softmax(tensor: Float[Tensor, "batch channels height width"]):
+def spatial_softmax(tensor: Float[Tensor, "batch channels height width"]) -> Float[Tensor, "batch channels height width"]:
+    """
+    Apply spatial softmax to a tensor.
+    
+    :param tensor: Input tensor of shape (batch, channels, height, width)
+    :return: Spatial softmax applied tensor of same shape
+    """
     batch, channels, height, width = tensor.shape
     tensor_flattened = rearrange(tensor, "b c h w -> b c (h w)")
     tensor_flattened = F.softmax(tensor_flattened, dim=-1)  # shape (B, 1, H*W)
@@ -25,7 +38,14 @@ def spatial_softmax(tensor: Float[Tensor, "batch channels height width"]):
 
 def get_initial_coords_estimate(
     cost_volume: Float[Tensor, "num_frame num_points h w"], argmax_radius: float
-):
+) -> Float[Tensor, "num_frame num_points coords"]:
+    """
+    Get initial coordinate estimates from cost volume using spatial softmax.
+    
+    :param cost_volume: Cost volume tensor of shape (num_frame, num_points, h, w)
+    :param argmax_radius: Radius for filtering around argmax coordinates
+    :return: Estimated coordinates of shape (num_frame, num_points, coords)
+    """
     num_frame, num_points, feature_h, feature_w = cost_volume.shape
     device = cost_volume.device
     cost_volume = spatial_softmax(cost_volume)
@@ -78,7 +98,18 @@ def get_initial_coords_estimate(
     return coords
 
 
-def draw_circle(rgb, coord, radius, color=(255, 0, 0), visible=True, color_alpha=None):
+def draw_circle(rgb: Image.Image, coord: tuple[int, int], radius: int, color: tuple[int, int, int] = (255, 0, 0), visible: bool = True, color_alpha: int | None = None) -> Image.Image:
+    """
+    Draw a circle on an RGB image.
+    
+    :param rgb: PIL Image to draw on
+    :param coord: Center coordinates (x, y)
+    :param radius: Circle radius
+    :param color: RGB color tuple
+    :param visible: Whether to fill the circle
+    :param color_alpha: Alpha value for transparency
+    :return: Modified PIL Image
+    """
     # Create a draw object
     draw = ImageDraw.Draw(rgb)
     # Calculate the bounding box of the circle
@@ -94,7 +125,17 @@ def draw_circle(rgb, coord, radius, color=(255, 0, 0), visible=True, color_alpha
     return rgb
 
 
-def draw_line(rgb, coord_y, coord_x, color, linewidth):
+def draw_line(rgb: Image.Image, coord_y: tuple[int, int], coord_x: tuple[int, int], color: tuple[int, int, int], linewidth: int) -> Image.Image:
+    """
+    Draw a line on an RGB image.
+    
+    :param rgb: PIL Image to draw on
+    :param coord_y: Start coordinates (x, y)
+    :param coord_x: End coordinates (x, y)
+    :param color: RGB color tuple
+    :param linewidth: Line width in pixels
+    :return: Modified PIL Image
+    """
     draw = ImageDraw.Draw(rgb)
     draw.line(
         (coord_y[0], coord_y[1], coord_x[0], coord_x[1]),
@@ -104,22 +145,49 @@ def draw_line(rgb, coord_y, coord_x, color, linewidth):
     return rgb
 
 
-def add_weighted(rgb, alpha, original, beta, gamma):
+def add_weighted(rgb: np.ndarray, alpha: float, original: np.ndarray, beta: float, gamma: float) -> np.ndarray:
+    """
+    Add weighted combination of two images.
+    
+    :param rgb: First image array
+    :param alpha: Weight for first image
+    :param original: Second image array
+    :param beta: Weight for second image
+    :param gamma: Bias term
+    :return: Weighted combination as uint8 array
+    """
     return (
         rgb.astype(np.float32) * alpha + original.astype(np.float32) * beta + gamma
     ).astype("uint8")
 
 
 class Visualizer:
+    """
+    Visualizer for point tracking results.
+    
+    This class provides functionality to visualize point tracking results
+    by drawing trajectories on intensity sequences and saving videos.
+    """
+    
     def __init__(
         self,
-        save_dir: str | Path = None,
+        save_dir: str | Path | None = None,
         fps: int = 10,
         cmap_name: str = "rainbow",  # 'cool', 'optical_flow'
         linewidth: int = 1,
         show_first_frame: int = 0,
         tracks_leave_trace: int = -1,  # -1 for infinite
-    ):
+    ) -> None:
+        """
+        Initialize the visualizer.
+        
+        :param save_dir: Directory to save visualization videos
+        :param fps: Frames per second for output videos
+        :param cmap_name: Color map name for trajectory visualization
+        :param linewidth: Line width for drawing trajectories
+        :param show_first_frame: Number of times to repeat first frame
+        :param tracks_leave_trace: Number of frames to show in trajectory trace (-1 for infinite)
+        """
         self.cmap_name = cmap_name
 
         if save_dir:
@@ -141,15 +209,30 @@ class Visualizer:
         self,
         photon_cube: Float[Tensor, "h w t"],  # (B,T,C,H,W)
         pred_trajectory: Float[Tensor, "num_frame num_points coords"],  # (B,T,N,2)
-        visibility: Bool[Tensor, "num_frame num_points"] = None,  # (B, T, N, 1) bool
-        gt_trajectory: Float[Tensor, "num_frame num_points coords"] = None,  # (B,T,N,2)
+        visibility: Bool[Tensor, "num_frame num_points"] | None = None,  # (B, T, N, 1) bool
+        gt_trajectory: Float[Tensor, "num_frame num_points coords"] | None = None,  # (B,T,N,2)
         filename: str = "video",
-        writer: SummaryWriter = None,
+        writer: SummaryWriter | None = None,
         step: int = 0,
         tag: str = "",
-        query_frame=0,
+        query_frame: int = 0,
         opacity: float = 1.0,
-    ):
+    ) -> Float[Tensor, "height width channels num_frame"]:
+        """
+        Visualize point tracking results on intensity sequence.
+        
+        :param photon_cube: Intensity sequence of shape (h, w, t)
+        :param pred_trajectory: Predicted trajectories of shape (num_frame, num_points, coords)
+        :param visibility: Visibility mask of shape (num_frame, num_points)
+        :param gt_trajectory: Ground truth trajectories of shape (num_frame, num_points, coords)
+        :param filename: Base filename for saving video
+        :param writer: TensorBoard writer for logging
+        :param step: Step number for logging
+        :param tag: Tag for TensorBoard logging
+        :param query_frame: Query frame index
+        :param opacity: Opacity for trajectory visualization
+        :return: Visualized video sequence
+        """
         num_frame = pred_trajectory.shape[0]
         h, w, t = photon_cube.shape
         img_ll = reduce(

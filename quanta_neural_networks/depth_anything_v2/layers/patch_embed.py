@@ -1,10 +1,24 @@
+"""
+Patch embedding implementation for vision transformers.
+
+This module converts 2D images into patch embeddings by dividing the image
+into patches and projecting each patch to a higher-dimensional space.
+"""
+
 from typing import Callable, Optional, Tuple, Union
 
 import torch.nn as nn
 from torch import Tensor
+from jaxtyping import Float
 
 
-def make_2tuple(x):
+def make_2tuple(x: int | tuple[int, int]) -> tuple[int, int]:
+    """
+    Convert input to a 2-tuple.
+    
+    :param x: Input value (int or tuple of length 2)
+    :return: Tuple of length 2
+    """
     if isinstance(x, tuple):
         assert len(x) == 2
         return x
@@ -16,13 +30,10 @@ def make_2tuple(x):
 class PatchEmbed(nn.Module):
     """
     2D image to patch embedding: (B,C,H,W) -> (B,N,D)
-
-    Args:
-        img_size: Image size.
-        patch_size: Patch token size.
-        in_chans: Number of input image channels.
-        embed_dim: Number of linear projection output channels.
-        norm_layer: Normalization layer.
+    
+    This module converts input images into patch embeddings by dividing
+    the image into non-overlapping patches and projecting each patch
+    to a higher-dimensional embedding space.
     """
 
     def __init__(
@@ -35,6 +46,17 @@ class PatchEmbed(nn.Module):
         norm_layer: Optional[Callable] = None,
         flatten_embedding: bool = True,
     ) -> None:
+        """
+        Initialize the patch embedding module.
+        
+        :param img_size: Input image size
+        :param patch_size: Size of each patch
+        :param stride_factor: Stride factor for patch extraction
+        :param in_chans: Number of input channels
+        :param embed_dim: Embedding dimension
+        :param norm_layer: Normalization layer
+        :param flatten_embedding: Whether to flatten embeddings
+        """
         super().__init__()
 
         image_HW = make_2tuple(img_size)
@@ -67,17 +89,41 @@ class PatchEmbed(nn.Module):
         )
         self.norm = norm_layer(embed_dim) if norm_layer else nn.Identity()
 
-    def get_width_patch_num(self, width):
+    def get_width_patch_num(self, width: int) -> int:
+        """
+        Calculate number of patches in width dimension.
+        
+        :param width: Image width
+        :return: Number of patches in width dimension
+        """
         return 1 + (width - self.patch_size) // self.stride
 
-    def get_height_patch_num(self, height):
+    def get_height_patch_num(self, height: int) -> int:
+        """
+        Calculate number of patches in height dimension.
+        
+        :param height: Image height
+        :return: Number of patches in height dimension
+        """
         return 1 + (height - self.patch_size) // self.stride
 
-    def get_patch_num(self, image_shape):
+    def get_patch_num(self, image_shape: tuple[int, int]) -> int:
+        """
+        Calculate total number of patches for given image shape.
+        
+        :param image_shape: (height, width) tuple
+        :return: Total number of patches
+        """
         height, width = image_shape
         return 1 + (self.get_height_patch_num(height) * self.get_width_patch_num(width))
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: Float[Tensor, "batch channels height width"]) -> Float[Tensor, "batch num_patches embed_dim"]:
+        """
+        Convert input image to patch embeddings.
+        
+        :param x: Input image tensor of shape (batch, channels, height, width)
+        :return: Patch embeddings of shape (batch, num_patches, embed_dim)
+        """
         _, _, H, W = x.shape
         patch_H = patch_W = self.patch_size
 

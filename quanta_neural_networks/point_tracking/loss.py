@@ -1,3 +1,10 @@
+"""
+Loss functions for point tracking.
+
+This module contains various loss functions used for training point tracking models,
+including balanced cross-entropy loss, sequence loss, and score map loss.
+"""
+
 import torch
 from einops import rearrange
 from jaxtyping import Float
@@ -7,7 +14,15 @@ from torch.nn import functional as F
 from quanta_neural_networks.ops.array_ops import reduce_masked_mean
 
 
-def balanced_ce_loss(pred, gt, valid=None):
+def balanced_ce_loss(pred: Float[Tensor, "..."], gt: Float[Tensor, "..."], valid: Float[Tensor, "..."] | None = None) -> Float[Tensor, ""]:
+    """
+    Compute balanced cross-entropy loss for binary classification.
+    
+    :param pred: Predicted logits
+    :param gt: Ground truth binary labels
+    :param valid: Validity mask (optional)
+    :return: Balanced cross-entropy loss
+    """
     assert pred.shape == gt.shape
     if valid is not None:
         assert valid.shape == pred.shape
@@ -33,11 +48,21 @@ def sequence_loss(
     flow_gt: Float[Tensor, "num_frame num_points coords"],
     flow_preds: Float[Tensor, "num_preds num_frame num_points coords"],
     valids_gt: Float[Tensor, "num_frame num_points"],
-    valids_pred: Float[Tensor, "num_frame num_points"] = None,
+    valids_pred: Float[Tensor, "num_frame num_points"] | None = None,
     gamma: float = 0.8,
     bce_weight: float = 0.5,
-) -> Tensor | float:
-    """Loss function defined over sequence of flow predictions"""
+) -> Float[Tensor, ""]:
+    """
+    Compute sequence loss over multiple flow predictions.
+    
+    :param flow_gt: Ground truth flow of shape (num_frame, num_points, coords)
+    :param flow_preds: Predicted flows of shape (num_preds, num_frame, num_points, coords)
+    :param valids_gt: Ground truth validity mask of shape (num_frame, num_points)
+    :param valids_pred: Predicted validity mask of shape (num_frame, num_points)
+    :param gamma: Exponential decay factor for multi-scale predictions
+    :param bce_weight: Weight for binary cross-entropy loss
+    :return: Sequence loss value
+    """
     flow_loss = 0.0
     num_predictions = len(flow_preds)
 
@@ -57,7 +82,15 @@ def sequence_loss(
     return flow_loss
 
 
-def score_map_loss(feature_map_score_ll, gt_trajectory, valids):
+def score_map_loss(feature_map_score_ll: Float[Tensor, "num_frame num_iter num_points h w"], gt_trajectory: Float[Tensor, "num_frame num_points coords"], valids: Float[Tensor, "num_frame num_points"]) -> Float[Tensor, ""]:
+    """
+    Compute score map loss for feature map predictions.
+    
+    :param feature_map_score_ll: Feature map scores of shape (num_frame, num_iter, num_points, h, w)
+    :param gt_trajectory: Ground truth trajectory of shape (num_frame, num_points, coords)
+    :param valids: Validity mask of shape (num_frame, num_points)
+    :return: Score map loss value
+    """
     _, _, _, fmap_h, fmap_w = feature_map_score_ll.shape
     fcp_ = rearrange(
         feature_map_score_ll,

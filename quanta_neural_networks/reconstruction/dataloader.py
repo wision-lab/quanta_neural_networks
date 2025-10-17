@@ -1,3 +1,11 @@
+"""
+Data loading utilities for reconstruction tasks.
+
+This module provides data loading functionality for reconstruction tasks,
+including image and video file detection, intensity cube extraction,
+and dataset classes for reconstruction training.
+"""
+
 import imghdr
 from math import ceil
 from pathlib import Path
@@ -20,14 +28,12 @@ from tqdm import tqdm
 from quanta_neural_networks.utils.train_utils import as_tuple
 
 
-def is_image(file_path):
-    """Checks if a file is an image using imghdr.
-
-    Args:
-        file_path (str or Path): The path to the file.
-
-    Returns:
-        bool: True if the file is an image, False otherwise.
+def is_image(file_path: str | Path) -> bool:
+    """
+    Check if a file is an image using imghdr.
+    
+    :param file_path: The path to the file
+    :return: True if the file is an image, False otherwise
     """
     file_path = Path(file_path)
     if not file_path.is_file():
@@ -38,15 +44,12 @@ def is_image(file_path):
         return False
 
 
-def is_video_file(file_path):
+def is_video_file(file_path: str | Path) -> bool:
     """
-    Checks if a file is a video based on its extension.
-
-    Args:
-        file_path (str or Path): The path to the file.
-
-    Returns:
-        bool: True if the file is a video, False otherwise.
+    Check if a file is a video based on its extension.
+    
+    :param file_path: The path to the file
+    :return: True if the file is a video, False otherwise
     """
     video_extensions = {".mp4", ".avi", ".mov", ".mkv", ".wmv", ".flv", ".webm"}
     path = Path(file_path)
@@ -61,15 +64,16 @@ def get_intensity_cube(
     stride: int = 1,
 ) -> Float[Tensor, "height width time"]:
     """
-    Returns intensity cube, values in [0...1]
-    :param path: video path
-    :param max_frames: number of frames to read
-    :param reshape_size: any reshaping
-    :param crop_size: or cropping
-
-    reshapes first, then crops
-
-    :return:
+    Extract intensity cube from video file.
+    
+    Returns intensity cube with values in [0...1]. Reshapes first, then crops.
+    
+    :param path: Video file path
+    :param max_frames: Number of frames to read
+    :param reshape_size: Reshape size for the video
+    :param crop_size: Crop size for the video
+    :param stride: Stride for frame sampling
+    :return: Intensity cube tensor of shape (height, width, time)
     """
 
     if reshape_size is not None:

@@ -1,3 +1,10 @@
+"""
+Correlation computation for point tracking.
+
+This module implements correlation-based matching for point tracking,
+including bilinear sampling and correlation pyramid construction.
+"""
+
 from math import sqrt
 
 import torch
@@ -11,8 +18,15 @@ def bilinear_sampler(
     img: Float[Tensor, "batch channels height width"],
     coords: Float[Tensor, "batch coords height width"],
     return_mask: bool = False,
-):
-    """Wrapper for grid_sample, uses pixel coordinates"""
+) -> Float[Tensor, "batch channels height width"] | tuple[Float[Tensor, "batch channels height width"], Float[Tensor, "batch height width"]]:
+    """
+    Bilinear sampling wrapper for grid_sample using pixel coordinates.
+    
+    :param img: Input image tensor of shape (batch, channels, height, width)
+    :param coords: Coordinate tensor of shape (batch, coords, height, width)
+    :param return_mask: Whether to return validity mask
+    :return: Sampled image tensor, optionally with validity mask
+    """
     height, width = img.shape[-2:]
     xgrid, ygrid = coords.split([1, 1], dim=-1)
     # go to 0,1 then 0,2 then -1,1
@@ -30,7 +44,21 @@ def bilinear_sampler(
 
 
 class CorrelationBlock:
-    def __init__(self, feature_maps, num_levels: int = 4, radius=4):
+    """
+    Correlation block for multi-scale feature matching.
+    
+    This class builds a correlation pyramid from feature maps and provides
+    methods to sample correlations at different scales for point tracking.
+    """
+    
+    def __init__(self, feature_maps: Float[Tensor, "num_frame channels height width"], num_levels: int = 4, radius: int = 4) -> None:
+        """
+        Initialize the correlation block.
+        
+        :param feature_maps: Feature maps of shape (num_frame, channels, height, width)
+        :param num_levels: Number of pyramid levels
+        :param radius: Correlation radius for sampling
+        """
         num_frame, channels, height, width = feature_maps.shape
         self.num_frame, self.channels, self.height, self.width = (
             num_frame,
@@ -49,6 +77,12 @@ class CorrelationBlock:
     def sample(
         self, coords: Float[Tensor, "num_frame num_points num_coords"]
     ) -> Float[Tensor, "num_frame num_points levels_patch_sq"]:
+        """
+        Sample correlations at given coordinates across pyramid levels.
+        
+        :param coords: Coordinate tensor of shape (num_frame, num_points, num_coords)
+        :return: Sampled correlations of shape (num_frame, num_points, levels_patch_sq)
+        """
         num_frame, num_points, num_coords = coords.shape
         assert num_coords == 2
 
@@ -82,6 +116,12 @@ class CorrelationBlock:
     def get_cost_volume(
         self, query_features: Float[Tensor, "num_points channels"]
     ) -> Float[Tensor, "num_frame num_points h w"]:
+        """
+        Compute cost volume from query features.
+        
+        :param query_features: Query features of shape (num_points, channels)
+        :return: Cost volume of shape (num_frame, num_points, h, w)
+        """
         num_points, channels = query_features.shape
         assert channels == self.channels
 
@@ -103,7 +143,12 @@ class CorrelationBlock:
         cost_volume = correlations / (query_norm * feature_maps_norm).clamp(min=1e-6)
         return cost_volume
 
-    def corr(self, targets: Float[Tensor, "num_frame num_points channels"]):
+    def corr(self, targets: Float[Tensor, "num_frame num_points channels"]) -> None:
+        """
+        Compute correlations between targets and feature maps.
+        
+        :param targets: Target features of shape (num_frame, num_points, channels)
+        """
         num_frame, num_points, channels = targets.shape
         assert channels == self.channels
 
