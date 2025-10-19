@@ -1,6 +1,5 @@
 """
-Implements PIPS++ point tracking core. If adapted from PIPS++ code or paper,
-include citation: https://arxiv.org/abs/2204.00262
+Implements PIPS++ point tracking core. Source: https://arxiv.org/abs/2204.00262
 """
 from typing import Tuple
 
@@ -515,6 +514,7 @@ class PointTracker(nn.Module):
         Some blocks inspired by the PIPS++ paper and project:
         https://arxiv.org/abs/2204.00262.
     """
+
     def __init__(
         self,
         state_dim: int = 8,
@@ -692,7 +692,11 @@ class PointTracker(nn.Module):
         chaining_length: int = None,
         beautify: bool = False,
         **integrator_kwargs,
-    ) -> tuple[Float[Tensor, "num_preds num_frame num_points num_coords"], Float[Tensor, "..."], list[int]]:
+    ) -> tuple[
+        Float[Tensor, "num_preds num_frame num_points num_coords"],
+        Float[Tensor, "..."],
+        list[int],
+    ]:
         """
         Predicts point tracks for input video (photon_cube) and initial coordinates.
 

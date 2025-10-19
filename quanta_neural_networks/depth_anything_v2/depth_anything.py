@@ -4,7 +4,7 @@ This module implements the DepthAnything-v2 models using Meta's DINO backbone (A
 
 .. note::
     The DINO backbone (DinoVisionTransformer) is licensed under Apache-2.0 from Meta.
-    Additional modifications: Copyright 2025 Varun.
+    Additional modification is subject to the primary license of this project.
 """
 import cv2
 import numpy as np

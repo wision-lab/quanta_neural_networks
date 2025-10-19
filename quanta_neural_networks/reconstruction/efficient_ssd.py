@@ -1,8 +1,6 @@
 """
-Dense network with space-time factorization. Implementation inspired by:
+Dense network with space-time factorization. Implementation motivated by:
 https://arxiv.org/pdf/2305.10006 (EfficientSSD).
-
-If code is adapted/copied from the original repo, cite accordingly here.
 """
 
 from typing import Callable

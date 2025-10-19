@@ -2,7 +2,7 @@
 # licensed under the Apache License, Version 2.0 (the "License").
 # See LICENSE or http://www.apache.org/licenses/LICENSE-2.0 for details.
 #
-# Additional modifications copyright 2025 Varun.
+# Additional modifications are subject to the primary license of this project.
 
 # References:
 #   https://github.com/facebookresearch/dino/blob/main/vision_transformer.py

@@ -1,5 +1,18 @@
 # Quanta Neural Networks
 
+**Authors:** Varun Sundar, Tianyi Zhang, Sacha Jungerman, Mohit Gupta.
+
+**Abstract:** Quanta image sensors record individual photons, enabling capabilities like imaging in near-complete darkness and ultra-high-speed videography. 
+Yet, most research on quanta sensors is limited to recovering image intensities. 
+Can we go beyond just imaging and develop algorithms that can extract high-level scene information from quanta sensors? 
+This could unlock new possibilities in vision systems, offering reliable operation in extreme conditions. 
+The challenge: raw photon streams captured by quanta sensors have fundamentally different characteristics than conventional images, making them incompatible with vision models. 
+One approach is to first transform raw photon streams to conventional-like images, but this is prohibitively expensive in terms of compute, memory, and latency.
+
+We propose quanta neural networks (QNNs) that directly produce downstream task objectives from raw photon streams. 
+Our core proposal is a trainable QNN layer that can seamlessly integrate with existing image- and video-based neural networks, producing quanta counterparts. 
+By avoiding image reconstruction and allocating computational resources on a scene-adaptive basis, QNNs achieve 1 to 2 orders of magnitude improvements across all efficiency metrics (compute, latency, readout bandwidth) as compared to reconstruction-based quanta vision, while maintaining high task accuracy across a wide gamut of challenging scenarios, including low light and rapid motion.
+
 ## Install
 
 You can use [`mamba`](https://mamba.readthedocs.io/en/latest/index.html) as a drop-in replacement for `conda` below.
@@ -29,52 +42,7 @@ to install the `qnn` library.
 
 ## Data Folder
 
-* Can be found [here](https://uwprod-my.sharepoint.com/:f:/g/personal/vsundar4_wisc_edu/Eh3XmX2-j39MjdGLdK7WlKABhL8kGTZ_ZDzlEOF3CdyUzA?e=deE1fd). Includes hot-pixel masks, checkpoints, etc. Does not include photon-cube sequences.
-* Put its contents in `data/`.
-* Put photon-cube sequences in `data/sequences`.
-
-Link expires on May 19th 2023.
-
-## Code Style
-
-Format all code using [Black](https://black.readthedocs.io/en/stable/). Use a line limit of 88 characters (the default). To format a file, use the command:
-```
-black <FILE>
-```
-Black is installed in the Conda environment.
-
-## Interpolating XVFI Data
-
-First initialize the [RIFE](https://github.com/megvii-research/ECCV2022-RIFE) submodule (located in `external/rife`) using
-```
-git submodule update --init
-```
-Then run
-```
-./scripts/set_up_rife.sh
-```
-to create a Conda environment called `rife` with the necessary dependencies.
-
-Download the model weights from [this Dropbox link](https://drive.google.com/file/d/1APIzVeI-4ZZCEuIRE1m6WYfSCaOsi_7_/view?usp=sharing) and place the extracted contents at `external/rife/train_log`.
-
-Download the XVFI data from [this Dropbox link](https://www.dropbox.com/sh/duisote638etlv2/AABJw5Vygk94AWjGM4Se0Goza) and place the files in `data/xvfi/downloads`. Then run
-```
-./scripts/set_up_xvfi.py
-```
-to unpack the dataset.
-
-To do the interpolation, run
-```
-./scripts/interpolate_xvfi.sh
-```
-This script will place interpolated videos in `data/xvfi/videos/train_16x` and `data/xvfi/videos/test_16x`.
-
-The interpolation code sometimes fails (seemingly due to a bug in the OpenCV video writer). If this occurs, the name of the failed video will be written in `failures.txt` in the output folder.
-
-Re-run `./scripts/interpolate_xvfi.sh` until all videos have been successfully converted. The script will skip videos that have already been converted.
-
-Finally, run
-```
-./scripts/validate_interpolations.sh
-```
-to check that the video files are valid. If a video is corrupt, the script will delete it. Run `./scripts/interpolate_xvfi.sh` to re-interpolate any corrupted videos.
+* Can be found [here](https://github.com/wision-lab/datasets/). Includes hot-pixel masks and photon-cube sequences.
+* Place photon-cube sequences in `data/sequences`.
+* Place hot-pixel masks in `data/hot_pixel_mask`.
+* Place color-filter arrays in `data/color_filter_array`.
