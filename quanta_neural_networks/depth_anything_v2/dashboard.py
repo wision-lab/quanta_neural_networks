@@ -70,7 +70,6 @@ def infer_depth(
     with Timer() as t_instance, st.spinner(text="Running depth model"), torch.autocast(
         device_type=device.type, dtype=torch.float16
     ):
-        model.set_timer(t_instance)
         pred_depth_ll, t_index_ll = model.forward(
             photon_cube,
             bocpd_gamma=method_kwargs["bocpd_gamma"],

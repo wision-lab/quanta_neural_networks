@@ -314,10 +314,6 @@ class SSD(nn.Module):
 
         output = (vecC * self.hidden_state).sum(dim=-2)
 
-        if self.count_mode:
-            # Three multiply-and-adds
-            self.counts["ssm_mac"] += self.hidden_state.numel() * 3
-
         output = rearrange(
             output, "batch num_heads head_dim -> batch (num_heads head_dim)"
         )

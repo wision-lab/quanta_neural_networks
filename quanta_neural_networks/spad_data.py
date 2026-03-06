@@ -143,7 +143,9 @@ def colorSPAD_correct_func(photon_cube: np.ndarray, colorSPAD_RGBW_CFA: str) -> 
 def get_photon_cube(
     file: str, initial_time_step: int = 0, num_time_step: int = 1000,
     temporal_stride: int = 1, colorSPAD_col_correct: bool = False,
-    colorSPAD_RGBW_CFA: str = None, dtype=torch.float32
+    colorSPAD_RGBW_CFA: str = None, dtype=torch.float32,
+    memmap_cube=None, crop_sensor: bool = False,
+    rotate_180: bool = False, flip_lr: bool = False, flip_ud: bool = False,
 ) -> Tensor:
     """
     Load photon cube data from file with options for color correction and stride.

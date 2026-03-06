@@ -34,7 +34,7 @@ from quanta_neural_networks.utils.dashboard import (
     _log_and_display,
 )
 from quanta_neural_networks.utils.timer import CudaTimer, CPUTimer
-from quanta_neural_networks.utils.train_utils import load_checkpoint, taichi_init
+from quanta_neural_networks.utils.train_utils import load_checkpoint
 
 
 def infer_tracks(
@@ -64,7 +64,6 @@ def infer_tracks(
     Timer = CudaTimer if photon_cube.device.type == "cuda" else CPUTimer
 
     with Timer() as t_instance, st.spinner(text=f"Running {model_name}"):
-        model.set_timer(t_instance)
         (
             coord_predictions_ll,
             feature_map_ll,
@@ -158,8 +157,6 @@ def main(cfg):
                 if torch.cuda.is_available()
                 else torch.device("cpu")
             )
-            taichi_init(device)
-
             st.info(f"Using device {device}")
 
             cfg.model.kwargs.subsampling = method_kwargs["subsampling"]
@@ -259,19 +256,6 @@ def main(cfg):
             with st.spinner("Running intensity restoration for overlay"):
                 # Init model
                 recons_model = EfficientSSD(**cfg.recons_model.kwargs)
-                if method_kwargs["irregular_inference"]:
-                    recons_model.irregular_sampling(
-                        fraction=method_kwargs["irregular_fraction"],
-                        threshold=method_kwargs["irregular_threshold"],
-                    )
-                    assert (
-                        method_kwargs["min_subsampling"] <= method_kwargs["subsampling"]
-                    )
-                    recons_model.subsampling = (
-                        method_kwargs["min_subsampling"],
-                        method_kwargs["subsampling"],
-                    )
-
                 # Load ckpt
                 load_checkpoint(
                     recons_model,

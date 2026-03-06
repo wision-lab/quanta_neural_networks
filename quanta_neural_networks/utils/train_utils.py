@@ -4,7 +4,6 @@ Training utilities for checkpoints, freezing modules, batchnorm fusion, and simu
 from pathlib import Path
 from typing import Dict
 
-import taichi as ti
 import torch
 from einops import repeat
 from loguru import logger
@@ -120,8 +119,7 @@ def load_checkpoint(
         if ckpt_key not in ckpt:
             raise KeyError(f"no key '{ckpt_key}' in ckpt")
         ckpt = ckpt.get(ckpt_key)
-    model.load_state_dict(ckpt, strict=strict)
-    # Load model, optimizer, scheduler
+    ckpt = {k: v for k, v in ckpt.items() if not k.startswith("integrator.")}
     missing_keys, unexpected_keys = model.load_state_dict(ckpt, strict=strict)
     if not strict:
         logger.info(f"Missing keys {missing_keys}")
@@ -226,12 +224,3 @@ def simulate_photon_cube(
     return photon_cube
 
 
-def taichi_init(device: torch.device):
-    """
-    Setup Taichi (GPU or CPU) based on incoming torch.device.
-    :param device: torch.device object
-    """
-    if device.type == "cuda":
-        ti.init(arch=ti.gpu)
-    else:
-        ti.init(arch=ti.cpu)

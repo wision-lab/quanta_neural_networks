@@ -32,7 +32,6 @@ scikit-video
 scipy
 streamlit
 streamlit_image_coordinates
-taichi
 tensorboard
 torchinfo
 torch_tb_profiler

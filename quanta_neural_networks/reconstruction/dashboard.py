@@ -10,7 +10,6 @@ import numpy as np
 # noinspection PyUnresolvedReferences
 import scienceplots
 import streamlit as st
-import taichi as ti
 import torch
 from hydra import initialize, compose
 from loguru import logger
@@ -28,10 +27,9 @@ from quanta_neural_networks.utils.dashboard import (
     setup_form,
     get_available_sub_config,
     _log_and_display,
-    adjust_photon_cube_limits,
 )
 from quanta_neural_networks.utils.timer import CudaTimer, CPUTimer
-from quanta_neural_networks.utils.train_utils import load_checkpoint, taichi_init
+from quanta_neural_networks.utils.train_utils import load_checkpoint
 
 plt.style.use("science")
 # plt.rcParams["font.family"] = "sans-serif"
@@ -80,25 +78,17 @@ def main(cfg):
                 if torch.cuda.is_available()
                 else torch.device("cpu")
             )
-            taichi_init(device)
-
             Timer = CudaTimer if device.type == "cuda" else CPUTimer
 
             st.info(f"Using device {device}")
 
             with st.spinner("Loading photon cube"):
                 photon_cube_kwargs = {**cfg.scene, **scene_kwargs}
-                if (
-                    method_kwargs["eventful_inference"]
-                    or method_kwargs["irregular_inference"]
-                ):
-                    photon_cube_kwargs = adjust_photon_cube_limits(
-                        photon_cube_kwargs, method_kwargs["eventful_warmup"]
-                    )
-                photon_cube = get_photon_cube(**photon_cube_kwargs, dtype=np.float32)
+                _PHOTON_CUBE_KEYS = {"file", "initial_time_step", "num_time_step", "temporal_stride", "colorSPAD_col_correct", "colorSPAD_RGBW_CFA", "crop_sensor", "rotate_180", "flip_lr", "flip_ud"}
+                photon_cube = get_photon_cube(**{k: v for k, v in photon_cube_kwargs.items() if k in _PHOTON_CUBE_KEYS}, dtype=torch.float32)
                 h_orig, w_orig, t = photon_cube.shape
 
-                photon_cube = torch.from_numpy(photon_cube).to(device)
+                photon_cube = photon_cube.to(device)
 
             # Hot pixel mask
             hot_pixel_mask = None
@@ -165,7 +155,6 @@ def main(cfg):
             _log_and_display("Dense eval")
 
             with Timer() as t_instance, st.spinner("Running dense eval"):
-                model.set_timer(t_instance)
                 out_ll, t_index_ll = model.forward_online(
                     photon_cube,
                     bocpd_gamma=method_kwargs["bocpd_gamma"],
@@ -193,8 +182,6 @@ def main(cfg):
 
             with open(output_folder / "reconstruction_metadata.json", "w") as f:
                 json.dump(metadata, f, indent=4, sort_keys=True)
-
-            ti.reset()
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()

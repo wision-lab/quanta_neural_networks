@@ -14,7 +14,6 @@ from hydra.utils import get_original_cwd
 from jaxtyping import Float, Bool
 from loguru import logger
 from matplotlib import pyplot as plt, animation
-from matplotlib.ticker import FormatStrFormatter
 from millify import millify
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from numpy import ndarray
@@ -28,21 +27,6 @@ from quanta_neural_networks.ops.image import (
     nearest_neighbor_inpaint,
     intensity_from_empirical_mean,
 )
-
-
-def adjust_photon_cube_limits(photon_cube_kwargs: dict, eventful_warmup: int) -> dict:
-    """
-    Adjusts photon cube argument dictionary for warmup frames.
-    :param photon_cube_kwargs: Keyword arguments for photon cube loading
-    :param eventful_warmup: How many time steps to extend/shift
-    :return: Updated photon_cube_kwargs
-    """
-    photon_cube_kwargs["num_time_step"] += eventful_warmup
-    photon_cube_kwargs["initial_time_step"] = max(
-        photon_cube_kwargs["initial_time_step"] - eventful_warmup,
-        0,
-    )
-    return photon_cube_kwargs
 
 
 def save_image(
@@ -417,40 +401,6 @@ def plot_layer_stats(
             )
 
             st.video(str(ssm_changes_path))
-
-
-def plot_cumulative_counts(
-    dense_cumulative_counts, eventful_cumulative_counts, ax, title: str
-):
-    """
-    Plot and annotate two cumulative FLOP/samples curves.
-    """
-    with plt.style.context("science"):
-        ax.plot(*dense_cumulative_counts, label="Dense", linewidth=2)
-        ax.plot(*eventful_cumulative_counts, label="Eventful", linewidth=2)
-
-        # Plot specific points
-        x_ticks = ax.get_xticks()
-        y_ticks = ax.get_yticks()
-
-        for counts_tuple in [dense_cumulative_counts, eventful_cumulative_counts]:
-            t_index_last = counts_tuple[0][-1]
-            counts_last = counts_tuple[1][-1]
-            # x_ticks = np.append(x_ticks, t_index_last)
-            y_ticks = np.append(y_ticks, counts_last)
-
-        ax.set_xlabel("t")
-        ax.set_xticks(x_ticks)
-
-        ax.set_ylabel("Giga FLOPs")
-        ax.set_yticks(y_ticks)
-        ax.yaxis.set_major_formatter(FormatStrFormatter("%.2g"))
-
-        ax.set_xlim(left=-200)
-        ax.set_ylim(-100)
-        ax.set_title(title)
-        ax.grid()
-        ax.legend()
 
 
 def plot_effective_framerate(
